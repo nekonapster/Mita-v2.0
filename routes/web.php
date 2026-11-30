@@ -48,6 +48,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/incidencias', IncidentIndex::class)
             ->can('viewAny', \App\Models\Incidencia::class)
             ->name('incidencias');
+        Route::get('/jornadas', \App\Livewire\Rrhh\JornadasIndex::class)
+            ->middleware('can:viewAny,App\Models\Empleado')
+            ->name('jornadas');
     });
 
     // Módulo 2: Gestión de Servicios

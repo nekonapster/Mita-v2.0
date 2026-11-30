@@ -884,4 +884,72 @@ class EconomicCalculationTest extends TestCase
         // 1.000 - 54,38 - 100 = 845,62 €.
         $this->assertEquals(845.62, $informe['resultado_estimado']);
     }
+    public function test_jornada_semanal_calcula_diferencia_contrato_y_horas_validadas(): void
+    {
+        // El escenario existente tiene 7,5 horas validadas.
+        $contrato = Contrato::where('empleado_id', $this->empleado->id)
+            ->firstOrFail();
+
+        $contrato->update([
+            'jornada_semanal_horas' => 37,
+        ]);
+
+        $servicio = new \App\Services\JornadaSemanalService();
+
+        // Semana completa: lunes 8 a domingo 14 de junio.
+        $resultado = $servicio->calcular(
+            $this->empleado,
+            '2026-06-08'
+        );
+
+        $this->assertEquals(37, $resultado['jornada_contractual']);
+        $this->assertEquals(7.5, $resultado['horas_validadas']);
+        $this->assertEquals(-29.5, $resultado['diferencia_semanal']);
+    }
+
+    public function test_bolsa_de_horas_acumula_diferencias_semanales(): void
+    {
+        $contrato = Contrato::where('empleado_id', $this->empleado->id)
+            ->firstOrFail();
+
+        $contrato->update([
+            'jornada_semanal_horas' => 37,
+        ]);
+
+        $servicio = new \App\Services\JornadaSemanalService();
+
+        $resultado = $servicio->calcularAcumulado(
+            $this->empleado,
+            '2026-06-08',
+            '2026-06-21',
+            0
+        );
+
+        $this->assertEquals(-29.5, $resultado['semanas'][0]['diferencia_semanal']);
+        $this->assertEquals(-37, $resultado['semanas'][1]['diferencia_semanal']);
+        $this->assertEquals(-66.5, $resultado['saldo_final']);
+    }
+    public function test_bolsa_de_horas_respeta_saldo_inicial(): void
+    {
+        $contrato = Contrato::where('empleado_id', $this->empleado->id)
+            ->firstOrFail();
+
+        $contrato->update([
+            'jornada_semanal_horas' => 37,
+        ]);
+
+        $servicio = new \App\Services\JornadaSemanalService();
+
+        $resultado = $servicio->calcularAcumulado(
+            $this->empleado,
+            '2026-06-08',
+            '2026-06-21',
+            10
+        );
+
+        // Saldo inicial +10, diferencias -29,5 y -37.
+        $this->assertEquals(10, $resultado['saldo_inicial']);
+        $this->assertEquals(-19.5, $resultado['semanas'][0]['saldo_acumulado']);
+        $this->assertEquals(-56.5, $resultado['saldo_final']);
+    }
 }
