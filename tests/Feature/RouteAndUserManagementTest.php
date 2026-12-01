@@ -1974,4 +1974,78 @@ class RouteAndUserManagementTest extends TestCase
             'id' => $contrato->id,
         ]);
     }
+    public function test_ficha_empleado_utiliza_paginacion_livewire(): void
+    {
+        $traits = class_uses_recursive(
+            \App\Livewire\Rrhh\EmployeeShow::class
+        );
+
+        $this->assertContains(
+            \Livewire\WithPagination::class,
+            $traits,
+            'La ficha del empleado debe utilizar WithPagination.'
+        );
+    }
+
+public function test_historial_empleado_pagina_correctamente_las_asignaciones(): void
+{
+    $cliente = \App\Models\Cliente::create([
+        'razon_social' => 'Cliente Paginación',
+    ]);
+
+    $instalacion = \App\Models\Instalacion::create([
+        'cliente_id' => $cliente->id,
+        'nombre' => 'Piscina Paginación',
+    ]);
+
+    $actividad = \App\Models\Actividad::create([
+        'nombre' => 'Socorrismo Paginación',
+    ]);
+
+    $proyecto = \App\Models\Proyecto::create([
+        'cliente_id' => $cliente->id,
+        'nombre' => 'Proyecto Paginación',
+        'fecha_inicio' => '2026-06-01',
+    ]);
+
+    for ($i = 1; $i <= 11; $i++) {
+        $fecha = \Carbon\Carbon::parse('2026-06-01')->addDays($i);
+
+        $turno = \App\Models\Turno::create([
+            'proyecto_id' => $proyecto->id,
+            'instalacion_id' => $instalacion->id,
+            'actividad_id' => $actividad->id,
+            'categoria_id' => $this->empleado->categoria_id,
+            'fecha' => $fecha->toDateString(),
+            'hora_inicio' => $fecha->copy()->setTime(10, 0),
+            'hora_fin' => $fecha->copy()->setTime(18, 0),
+            'plazas_necesarias' => 1,
+            'estado' => \App\Models\Turno::ESTADO_PUBLICADO,
+        ]);
+
+        \App\Models\Asignacion::create([
+            'turno_id' => $turno->id,
+            'empleado_id' => $this->empleado->id,
+            'estado' => \App\Models\Asignacion::ESTADO_CONFIRMADO,
+        ]);
+    }
+
+    Livewire::actingAs($this->admin)
+        ->test(\App\Livewire\Rrhh\EmployeeShow::class, [
+            'id' => $this->empleado->id,
+        ])
+        ->set('activeTab', 'asignaciones')
+        ->assertViewHas('asignaciones', function ($asignaciones) {
+            return $asignaciones->currentPage() === 1
+                && $asignaciones->count() === 10
+                && $asignaciones->total() === 11;
+        })
+        ->call('setPage', 2)
+        ->assertViewHas('asignaciones', function ($asignaciones) {
+            return $asignaciones->currentPage() === 2
+                && $asignaciones->count() === 1
+                && $asignaciones->total() === 11;
+        });
+}
+
 }

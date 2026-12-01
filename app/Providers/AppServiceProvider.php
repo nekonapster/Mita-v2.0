@@ -27,8 +27,6 @@ class AppServiceProvider extends ServiceProvider
             return $user->isAdmin() ? true : null;
         });
 
-        // Directivas Blade para roles
-        // Directivas Blade para roles.
         // El Superadministrador puede acceder a todos los módulos.
         Blade::if('role', function (string $role) {
             $user = auth()->user();
@@ -47,13 +45,22 @@ class AppServiceProvider extends ServiceProvider
                 $user->hasRole((array) $roles)
             );
         });
+
+        Gate::define('consultarJornadas', function (User $user): bool {
+            return $user->isSuperAdmin()
+                || $user->hasRole([
+                    \App\Models\Role::ADMIN,
+                    \App\Models\Role::RRHH,
+                ]);
+        });
+        
         Gate::define('consultarSustituciones', function (User $user): bool {
             return $user->isSuperAdmin()
                 || $user->hasRole([
-                    'admin',
-                    'rrhh',
-                    'coordinator',
-                    'planner',
+                    \App\Models\Role::ADMIN,
+                    \App\Models\Role::RRHH,
+                    \App\Models\Role::COORDINATOR,
+                    \App\Models\Role::PLANNER,
                 ]);
         });
 

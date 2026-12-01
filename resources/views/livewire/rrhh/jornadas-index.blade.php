@@ -28,6 +28,13 @@
                    text-sm font-semibold text-white hover:bg-emerald-500">
             Consultar
         </button>
+
+        <button type="button" wire:click="exportarCsv('{{ $semana }}')" wire:loading.attr="disabled"
+            wire:target="exportarCsv" class="rounded-lg bg-blue-600 px-4 py-2
+           text-sm font-semibold text-white
+           hover:bg-blue-500 disabled:opacity-50">
+            Exportar CSV
+        </button>
     </form>
 
     <div class="overflow-x-auto rounded-xl border border-slate-700">
@@ -43,6 +50,8 @@
                     <th class="p-3">Diferencia semanal</th>
                     <th class="p-3">Bolsa acumulada</th>
                     <th class="p-3">Estado</th>
+                    <th class="p-3">Acciones</th>
+
                 </tr>
             </thead>
 
@@ -68,15 +77,29 @@
                     </td>
 
                     <td class="p-3">
+                        @if ($cierres->has($empleado->id))
+                        {{ number_format((float) $computo['jornada_contractual'], 2, ',', '.') }}
+                        @else
                         {{ $contrato?->jornada_semanal_horas ?? 'Sin contrato' }}
+                        @endif
                     </td>
 
                     <td class="p-3">
-                        {{ number_format($resumen['horas_planificadas'], 2, ',', '.') }} h
+                        {{ number_format(
+                        (float) ($cierres->has($empleado->id)
+                        ? ($computo['horas_planificadas'] ?? $resumen['horas_planificadas'])
+                        : $resumen['horas_planificadas']),
+                        2, ',', '.'
+                        ) }} h
                     </td>
 
                     <td class="p-3">
-                        {{ number_format($resumen['horas_pendientes'], 2, ',', '.') }} h
+                        {{ number_format(
+                        (float) ($cierres->has($empleado->id)
+                        ? ($computo['horas_pendientes'] ?? $resumen['horas_pendientes'])
+                        : $resumen['horas_pendientes']),
+                        2, ',', '.'
+                        ) }} h
                     </td>
 
                     <td class="p-3">
@@ -88,10 +111,36 @@
                     </td>
 
                     <td class="p-3 text-amber-400">
-                        Provisional
+                        Pendiente de apertura
                     </td>
                     <td class="p-3 text-amber-400">
-                        Pendiente de apertura
+                        @if ($cierres->has($empleado->id))
+                        <span class="text-emerald-400 font-semibold">
+                            Cerrada
+                        </span>
+                        @else
+                        Provisional
+                        @endif
+                    </td>
+
+
+                    <td class="p-3">
+                        @if ($cierres->has($empleado->id))
+                        <span class="text-emerald-400 text-xs">
+                            Consolidada
+                        </span>
+                        @elseif (\Illuminate\Support\Carbon::parse($semana)->endOfWeek()->lt(now()))
+                        <button type="button" wire:click="cerrarSemana({{ $empleado->id }}, '{{ $semana }}')"
+                            wire:confirm="¿Confirmás el cierre definitivo de la semana {{ $semana }} para {{ $empleado->nombre }} {{ $empleado->apellidos }}? Los valores quedarán consolidados."
+                            wire:loading.attr="disabled" wire:target="cerrarSemana"
+                            class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">
+                            Cerrar semana
+                        </button>
+                        @else
+                        <span class="text-slate-400 text-xs">
+                            Semana en curso
+                        </span>
+                        @endif
                     </td>
                 </tr>
                 @endforeach

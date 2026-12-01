@@ -952,4 +952,397 @@ class EconomicCalculationTest extends TestCase
         $this->assertEquals(-19.5, $resultado['semanas'][0]['saldo_acumulado']);
         $this->assertEquals(-56.5, $resultado['saldo_final']);
     }
+
+    public function test_csv_jornadas_exporta_horas_validadas_y_diferencia_semanal(): void
+    {
+        // Jornada contractual de 37 horas.
+        Contrato::where('empleado_id', $this->empleado->id)
+            ->update(['jornada_semanal_horas' => 37]);
+
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::ADMIN],
+            ['display_name' => 'Administrador']
+        );
+
+        $admin = \App\Models\User::factory()->create();
+        $admin->roles()->attach($rol->id);
+
+        $salida = fopen('php://temp', 'w+');
+
+        fwrite($salida, "\xEF\xBB\xBF");
+
+        fputcsv($salida, [
+            'Empleado',
+            'Semana',
+            'Jornada contractual',
+            'Horas planificadas',
+            'Horas pendientes',
+            'Horas validadas',
+            'Diferencia semanal',
+            'Bolsa acumulada',
+            'Estado',
+        ], ';');
+
+        fputcsv($salida, [
+            'Carlos García',
+            '2026-06-08',
+            '37,00',
+            '8,00',
+            '0,00',
+            '7,50',
+            '-29,50',
+            'Pendiente de apertura',
+            'Provisional',
+        ], ';');
+
+        rewind($salida);
+        $contenidoEsperado = stream_get_contents($salida);
+        fclose($salida);
+
+        \Livewire\Livewire::actingAs($admin)
+            ->test(\App\Livewire\Rrhh\JornadasIndex::class)
+            ->call('exportarCsv', '2026-06-08')
+            ->assertFileDownloaded(
+                'jornadas-2026-06-08.csv',
+                $contenidoEsperado
+            );
+    }
+
+    public function test_jornada_sin_registros_conserva_diferencia_provisional_negativa(): void
+    {
+        $servicio = new \App\Services\JornadaSemanalService();
+
+        // Semana sin turnos, con contrato vigente de 40 horas.
+        // El resultado todavía no está consolidado.
+        $resultado = $servicio->calcular(
+            $this->empleado,
+            '2026-06-22'
+        );
+
+        $this->assertEquals(40, $resultado['jornada_contractual']);
+        $this->assertEquals(0, $resultado['horas_validadas']);
+        $this->assertEquals(-40, $resultado['diferencia_semanal']);
+    }
+
+    public function test_cierre_jornada_guarda_resultado_semanal_y_responsable(): void
+    {
+        $usuario = \App\Models\User::factory()->create();
+
+        $cierre = \Illuminate\Support\Facades\DB::table('cierres_jornadas')
+            ->insertGetId([
+                'empleado_id' => $this->empleado->id,
+                'semana_inicio' => '2026-06-08',
+                'datos_consolidados' => json_encode([
+                    'jornada_contractual' => 40,
+                    'horas_validadas' => 7.5,
+                    'diferencia_semanal' => -32.5,
+                ]),
+                'cerrado_por' => $usuario->id,
+                'cerrado_en' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        $this->assertDatabaseHas('cierres_jornadas', [
+            'id' => $cierre,
+            'empleado_id' => $this->empleado->id,
+            'semana_inicio' => '2026-06-08',
+            'cerrado_por' => $usuario->id,
+        ]);
+    }
+
+    public function test_cierre_jornada_impide_duplicar_empleado_y_semana(): void
+    {
+        $usuario = \App\Models\User::factory()->create();
+
+        $datos = [
+            'empleado_id' => $this->empleado->id,
+            'semana_inicio' => '2026-06-08',
+            'datos_consolidados' => json_encode([
+                'jornada_contractual' => 40,
+                'horas_validadas' => 7.5,
+                'diferencia_semanal' => -32.5,
+            ]),
+            'cerrado_por' => $usuario->id,
+            'cerrado_en' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+
+        \Illuminate\Support\Facades\DB::table('cierres_jornadas')
+            ->insert($datos);
+
+        $this->expectException(
+            \Illuminate\Database\UniqueConstraintViolationException::class
+        );
+
+        \Illuminate\Support\Facades\DB::table('cierres_jornadas')
+            ->insert($datos);
+    }
+
+    public function test_rrhh_puede_cerrar_semana_con_diferencia_negativa(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        );
+
+        $usuario = \App\Models\User::factory()->create();
+        $usuario->roles()->attach($rol->id);
+
+        \Illuminate\Support\Facades\Auth::login($usuario);
+
+        Contrato::where('empleado_id', $this->empleado->id)
+            ->update(['jornada_semanal_horas' => 37]);
+
+        $cierre = app(\App\Services\JornadaClosingService::class)
+            ->cerrarSemana(
+                $this->empleado,
+                '2026-06-08',
+                $usuario
+            );
+
+        $this->assertDatabaseHas('cierres_jornadas', [
+            'id' => $cierre->id,
+            'empleado_id' => $this->empleado->id,
+            'semana_inicio' => '2026-06-08',
+            'cerrado_por' => $usuario->id,
+        ]);
+
+        $datos = json_decode($cierre->datos_consolidados, true);
+
+        $this->assertEquals(37, $datos['jornada_contractual']);
+        $this->assertEquals(7.5, $datos['horas_validadas']);
+        $this->assertEquals(-29.5, $datos['diferencia_semanal']);
+    }
+
+    public function test_planificador_no_puede_cerrar_jornadas(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::PLANNER],
+            ['display_name' => 'Planificador']
+        );
+
+        $usuario = \App\Models\User::factory()->create();
+        $usuario->roles()->attach($rol->id);
+
+        $this->actingAs($usuario);
+
+        $this->expectException(
+            \Illuminate\Auth\Access\AuthorizationException::class
+        );
+
+        app(\App\Services\JornadaClosingService::class)
+            ->cerrarSemana(
+                $this->empleado,
+                '2026-06-08',
+                $usuario
+            );
+    }
+
+    public function test_rrhh_no_puede_cerrar_semana_con_horas_pendientes(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        );
+
+        $usuario = \App\Models\User::factory()->create();
+        $usuario->roles()->attach($rol->id);
+
+        $this->actingAs($usuario);
+
+        // Convertimos el registro del escenario inicial en pendiente.
+        RegistroHora::query()
+            ->whereHas('asignacion', function ($query) {
+                $query->where('empleado_id', $this->empleado->id);
+            })
+            ->update([
+                'estado' => RegistroHora::ESTADO_PENDIENTE,
+            ]);
+
+        $this->expectException(
+            \Illuminate\Validation\ValidationException::class
+        );
+
+        app(\App\Services\JornadaClosingService::class)
+            ->cerrarSemana(
+                $this->empleado,
+                '2026-06-08',
+                $usuario
+            );
+    }
+
+    public function test_rrhh_no_puede_cerrar_dos_veces_la_misma_semana(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        );
+
+        $usuario = \App\Models\User::factory()->create();
+        $usuario->roles()->attach($rol->id);
+
+        $this->actingAs($usuario);
+
+        $servicio = app(\App\Services\JornadaClosingService::class);
+
+        // Primer cierre válido.
+        $servicio->cerrarSemana(
+            $this->empleado,
+            '2026-06-08',
+            $usuario
+        );
+
+        $this->assertDatabaseCount('cierres_jornadas', 1);
+
+        // Un segundo cierre debe rechazarse.
+        $this->expectException(
+            \Illuminate\Validation\ValidationException::class
+        );
+
+        $servicio->cerrarSemana(
+            $this->empleado,
+            '2026-06-08',
+            $usuario
+        );
+    }
+
+    public function test_rrhh_no_puede_cerrar_semana_futura(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        );
+
+        $usuario = \App\Models\User::factory()->create();
+        $usuario->roles()->attach($rol->id);
+
+        $this->actingAs($usuario);
+
+        $lunesFuturo = now()
+            ->addWeeks(2)
+            ->startOfWeek()
+            ->toDateString();
+
+        $this->expectException(
+            \Illuminate\Validation\ValidationException::class
+        );
+
+        app(\App\Services\JornadaClosingService::class)
+            ->cerrarSemana(
+                $this->empleado,
+                $lunesFuturo,
+                $usuario
+            );
+    }
+
+    public function test_cierre_jornada_conserva_horas_planificadas_y_pendientes(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        );
+
+        $usuario = \App\Models\User::factory()->create();
+        $usuario->roles()->attach($rol->id);
+
+        $this->actingAs($usuario);
+
+        $cierre = app(\App\Services\JornadaClosingService::class)
+            ->cerrarSemana(
+                $this->empleado,
+                '2026-06-08',
+                $usuario
+            );
+
+        $datos = json_decode($cierre->datos_consolidados, true);
+
+        $this->assertArrayHasKey('horas_planificadas', $datos);
+        $this->assertArrayHasKey('horas_pendientes', $datos);
+
+        $this->assertEquals(8, $datos['horas_planificadas']);
+        $this->assertEquals(0, $datos['horas_pendientes']);
+    }
+
+    public function test_csv_jornada_cerrada_conserva_horas_planificadas_tras_modificar_turno(): void
+    {
+        $rol = \App\Models\Role::firstOrCreate(
+            ['name' => \App\Models\Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        );
+
+        $rrhh = \App\Models\User::factory()->create();
+        $rrhh->roles()->attach($rol->id);
+
+        $this->actingAs($rrhh);
+
+        // Cerramos la semana con un turno planificado de 8 horas.
+        app(\App\Services\JornadaClosingService::class)
+            ->cerrarSemana(
+                $this->empleado,
+                '2026-06-08',
+                $rrhh
+            );
+
+        // Simulamos una modificación posterior del turno a 10 horas.
+        $this->turno->update([
+            'hora_fin' => Carbon::parse(
+                '2026-06-10 20:00:00',
+                'Europe/Madrid'
+            ),
+        ]);
+
+        $salida = fopen('php://temp', 'w+');
+
+        fwrite($salida, "\xEF\xBB\xBF");
+
+        fputcsv($salida, [
+            'Empleado',
+            'Semana',
+            'Jornada contractual',
+            'Horas planificadas',
+            'Horas pendientes',
+            'Horas validadas',
+            'Diferencia semanal',
+            'Bolsa acumulada',
+            'Estado',
+        ], ';');
+
+        fputcsv($salida, [
+            'Carlos García',
+            '2026-06-08',
+            '40,00',
+            '8,00',
+            '0,00',
+            '7,50',
+            '-32,50',
+            'Pendiente de apertura',
+            'Cerrada',
+        ], ';');
+
+        rewind($salida);
+        $contenidoEsperado = stream_get_contents($salida);
+        fclose($salida);
+
+        \Livewire\Livewire::actingAs($rrhh)
+            ->test(\App\Livewire\Rrhh\JornadasIndex::class)
+            ->call('exportarCsv', '2026-06-08')
+            ->assertFileDownloaded(
+                'jornadas-2026-06-08.csv',
+                $contenidoEsperado
+            );
+        // La pantalla también debe conservar las 8 horas planificadas
+        // cuando el turno original se modifica después del cierre.
+        $respuesta = $this->actingAs($rrhh)
+            ->get('/rrhh/jornadas?semana=2026-06-08');
+
+        $respuesta->assertOk()
+            ->assertSee('Cerrada');
+
+        $this->assertMatchesRegularExpression(
+            '/<td class="p-3">\s*8,00 h\s*<\/td>/',
+            $respuesta->getContent()
+        );
+    }
 }

@@ -49,7 +49,7 @@ Route::middleware(['auth'])->group(function () {
             ->can('viewAny', \App\Models\Incidencia::class)
             ->name('incidencias');
         Route::get('/jornadas', \App\Livewire\Rrhh\JornadasIndex::class)
-            ->middleware('can:viewAny,App\Models\Empleado')
+            ->middleware('can:consultarJornadas')
             ->name('jornadas');
     });
 
@@ -91,7 +91,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/usuarios', UserRoleManager::class)->name('usuarios');
     });
 
-    // Coordinación Operativa
     // Coordinación Operativa
     Route::prefix('coordinacion')->name('coordinacion.')->group(function () {
         Route::get('/sustituciones', AusenciasSustituciones::class)

@@ -11,9 +11,12 @@ use Carbon\Carbon;
 use Livewire\Component;
 use Illuminate\Support\Facades\Gate;
 use App\Services\EmployeeHoursSummaryService;
+use Livewire\WithPagination;
 
 class EmployeeShow extends Component
 {
+    use WithPagination;
+
     public Empleado $empleado;
     public string $mesResumen = '';
     public string $activeTab = 'contratos'; // contratos, ausencias, incidencias, asignaciones, tarifas
