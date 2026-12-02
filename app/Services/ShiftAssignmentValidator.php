@@ -129,7 +129,9 @@ class ShiftAssignmentValidator
             $asignacion->update([
                 'tiene_conflicto' => true,
                 'motivo_conflicto' => "Ausencia aprobada sobrevenida ({$ausencia->tipo}) entre "
-                    . $inicioAusencia->format('d/m/Y H:i') . " y " . $finAusencia->format('d/m/Y H:i'),
+                    . $inicioAusencia->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i')
+                    . " y "
+                    . $finAusencia->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i'),
             ]);
             $contador++;
         }

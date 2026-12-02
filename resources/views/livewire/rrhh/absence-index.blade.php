@@ -118,8 +118,10 @@
                             {{ $a->tipo }}
                         </td>
                         <td class="px-5 py-3.5 whitespace-nowrap">
-                            <div class="font-medium text-white">{{ $a->fecha_hora_inicio->format('d/m/Y H:i') }}</div>
-                            <div class="text-[10px] text-slate-400">Hasta {{ $a->fecha_hora_fin->format('d/m/Y H:i') }}
+                            <div class="font-medium text-white">{{
+                                $a->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</div>
+                            <div class="text-[10px] text-slate-400">Hasta {{
+                                $a->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
                             </div>
                         </td>
                         <td class="px-5 py-3.5 text-slate-400 max-w-xs truncate">

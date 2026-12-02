@@ -204,10 +204,12 @@ class ShiftAssignmentValidationTest extends TestCase
         $ausencia = Ausencia::create([
             'empleado_id' => $this->empleado->id,
             'tipo' => Ausencia::TIPO_BAJA,
-            'fecha_hora_inicio' => Carbon::parse('2026-06-15 00:00:00', 'Europe/Madrid'),
-            'fecha_hora_fin' => Carbon::parse('2026-06-15 23:59:59', 'Europe/Madrid'),
+            'fecha_hora_inicio' => Carbon::parse('2026-06-14 22:00:00', 'UTC'),
+            'fecha_hora_fin' => Carbon::parse('2026-06-15 21:59:59', 'UTC'),
             'estado' => Ausencia::ESTADO_APROBADA,
         ]);
+
+        $ausencia->refresh();
 
         $afectados = $this->validator->marcarConflictosPorAusencia($ausencia);
 
@@ -215,6 +217,15 @@ class ShiftAssignmentValidationTest extends TestCase
         $asig->refresh();
         $this->assertTrue($asig->tiene_conflicto);
         $this->assertStringContainsString('Ausencia aprobada sobrevenida', $asig->motivo_conflicto);
+        $this->assertStringContainsString(
+            '15/06/2026 00:00',
+            $asig->motivo_conflicto
+        );
+
+        $this->assertStringContainsString(
+            '15/06/2026 23:59',
+            $asig->motivo_conflicto
+        );
         $this->assertEquals('con_conflicto', $this->turno->estadoCobertura());
     }
 
