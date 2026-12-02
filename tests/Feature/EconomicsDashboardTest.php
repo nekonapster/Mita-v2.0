@@ -1163,4 +1163,95 @@ class EconomicsDashboardTest extends TestCase
             ->assertSee('Gastos consolidados')
             ->assertSee('Resultado consolidado');
     }
+    public function test_panel_economico_gestiona_fechas_invertidas(): void
+    {
+        $usuario = User::factory()->create();
+
+        $cliente = Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Piscina Municipal',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $this->actingAs($usuario);
+
+        Livewire::test(EconomicsDashboard::class)
+            ->set('proyectoSeleccionado', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-10-31')
+            ->assertStatus(200)
+            ->assertSee('La fecha inicial no puede ser posterior a la final')
+            ->assertViewHas('informe', null)
+
+            // Corregir el intervalo sin recargar la página.
+            ->set('fechaHasta', '2026-11-30')
+            ->assertStatus(200)
+            ->assertDontSee('La fecha inicial no puede ser posterior a la final')
+            ->assertViewHas('informe', function ($informe) {
+                return $informe !== null;
+            });
+    }
+    public function test_panel_muestra_errores_de_horas_y_costes_al_cerrar(): void
+    {
+        $administrador = User::factory()->create();
+
+        $rol = \App\Models\Role::create([
+            'name' => \App\Models\Role::ADMIN,
+            'display_name' => 'Administrador',
+        ]);
+
+        $administrador->roles()->attach($rol->id);
+
+        $cliente = Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Piscina Municipal',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $this->actingAs($administrador);
+
+        $errores = [
+            'horas' => 'Existen asignaciones de turnos finalizados sin registros de horas.',
+            'costes' => 'Existen costes de personal incompletos.',
+        ];
+
+        foreach ($errores as $campo => $mensaje) {
+            $this->mock(
+                EconomicClosingService::class,
+                function ($mock) use ($campo, $mensaje) {
+                    $mock->shouldReceive('cerrarPeriodo')
+                        ->once()
+                        ->andThrow(
+                            \Illuminate\Validation\ValidationException::withMessages([
+                                $campo => $mensaje,
+                            ])
+                        );
+                }
+            );
+
+            Livewire::test(EconomicsDashboard::class)
+                ->set('proyectoSeleccionado', $proyecto->id)
+                ->set('anioCierre', 2026)
+                ->set('mesCierre', 11)
+                ->call('prepararCierre')
+                ->call('ejecutarCierre')
+                ->assertHasErrors([$campo])
+                ->assertSet('modalCierreOpen', true)
+                ->assertSet('tokenCierre', null)
+                ->assertSee('No se pudo realizar el cierre económico')
+                ->assertSee($mensaje)
+                ->call('cancelarCierre')
+                ->assertSet('modalCierreOpen', false);
+        }
+
+        $this->assertDatabaseCount('cierre_economicos', 0);
+    }
 }

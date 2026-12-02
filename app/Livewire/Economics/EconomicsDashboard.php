@@ -187,15 +187,24 @@ class EconomicsDashboard extends Component
         $proyecto = $this->proyectoSeleccionado ? Proyecto::with('instalaciones')->find($this->proyectoSeleccionado) : null;
         $informe = null;
 
-        if ($proyecto) {
-            $econService = app(EconomicReportService::class);
+        $desde = $this->fechaDesde ?: now()->startOfYear()->toDateString();
+        $hasta = $this->fechaHasta ?: now()->endOfYear()->toDateString();
 
-            $informe = $econService->obtenerInformeEconomico(
-                $proyecto,
-                $this->fechaDesde ?: now()->startOfYear()->toDateString(),
-                $this->fechaHasta ?: now()->endOfYear()->toDateString(),
-                $this->instalacionSeleccionada
-            );
+        $errorFechas = null;
+
+        if ($proyecto) {
+            if ($desde > $hasta) {
+                $errorFechas = 'La fecha inicial no puede ser posterior a la final.';
+            } else {
+                $econService = app(EconomicReportService::class);
+
+                $informe = $econService->obtenerInformeEconomico(
+                    $proyecto,
+                    $desde,
+                    $hasta,
+                    $this->instalacionSeleccionada
+                );
+            }
         }
 
         $instalacionesDelProyecto = $proyecto?->instalaciones ?? collect();
@@ -216,6 +225,7 @@ class EconomicsDashboard extends Component
             'proyecto' => $proyecto,
             'informe' => $informe,
             'historialCierres' => $historialCierres,
+            'errorFechas' => $errorFechas,
         ])->layout('layouts.app', ['title' => 'Control Económico e Informes']);
     }
 }

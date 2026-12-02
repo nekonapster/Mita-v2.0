@@ -1,4 +1,16 @@
 <div class="space-y-6">
+    <div wire:key="advertencia-fechas-economicas">
+        @if ($errorFechas)
+        <div role="alert" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-300">
+
+            <strong class="text-sm">⚠️ Intervalo de fechas incorrecto</strong>
+
+            <p class="mt-1 text-xs">
+                {{ $errorFechas }}
+            </p>
+        </div>
+        @endif
+    </div>
     <!-- Cabecera -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -390,7 +402,7 @@
     : null;
     @endphp
 
-    @if(($proyectoConfirmado && $mesConfirmado && $anioConfirmado) || $errors->has('periodo'))
+    @if(($proyectoConfirmado && $mesConfirmado && $anioConfirmado) || $errors->hasAny(['periodo', 'horas', 'costes']))
     <div class="fixed inset-0 z-50 flex items-center justify-center
                     bg-slate-950/80 backdrop-blur-sm p-4">
 
@@ -441,23 +453,29 @@
                 operaciones habituales de MiTa.
             </div>
             {{-- Errores al ejecutar el cierre económico --}}
-            @error('periodo')
-            <div role="alert" class="bg-rose-500/10 border border-rose-500/30
-               rounded-xl p-4 space-y-2">
+            @if($errors->hasAny(['periodo', 'horas', 'costes']))
+            <div role="alert" class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 space-y-2">
+
                 <p class="text-sm font-bold text-rose-400">
                     No se pudo realizar el cierre económico
                 </p>
 
+                @foreach($errors->getMessages() as $campo => $mensajes)
+                @if(in_array($campo, ['periodo', 'horas', 'costes']))
+                @foreach($mensajes as $mensaje)
                 <p class="text-xs text-rose-300">
-                    {{ $message }}
+                    {{ $mensaje }}
                 </p>
+                @endforeach
+                @endif
+                @endforeach
 
                 <p class="text-xs text-slate-400">
                     Cancelá esta operación y prepará nuevamente
                     el cierre después de corregir el problema.
                 </p>
             </div>
-            @enderror
+            @endif
             <div class="flex justify-end gap-3">
 
                 <button type="button" wire:click="cancelarCierre" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-800
@@ -466,7 +484,8 @@
                 </button>
 
                 <button type="button" wire:click="ejecutarCierre" wire:loading.attr="disabled"
-                    wire:target="ejecutarCierre" @disabled($errors->has('periodo') || !$proyectoConfirmado)
+                    wire:target="ejecutarCierre" @disabled($errors->hasAny(['periodo', 'horas', 'costes']) ||
+                    !$proyectoConfirmado)
                     class="px-4 py-2 rounded-xl bg-amber-600
                     hover:bg-amber-500 text-white text-xs font-bold">
                     Confirmar cierre económico
