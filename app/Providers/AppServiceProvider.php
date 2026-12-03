@@ -23,10 +23,23 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Administrador tiene acceso total por defecto
-        Gate::before(function (User $user) {
+        Gate::before(function (
+            User $user,
+            string $ability,
+            array $arguments
+        ) {
+            if (
+                in_array($ability, ['delete', 'deleteAny', 'forceDelete', 'forceDeleteAny'], true)
+                && (
+                    ($arguments[0] ?? null) instanceof \App\Models\TarifaFacturacion
+                    || ($arguments[0] ?? null) === \App\Models\TarifaFacturacion::class
+                )
+            ) {
+                return false;
+            }
+
             return $user->isAdmin() ? true : null;
         });
-
         // El Superadministrador puede acceder a todos los módulos.
         Blade::if('role', function (string $role) {
             $user = auth()->user();
@@ -53,7 +66,7 @@ class AppServiceProvider extends ServiceProvider
                     \App\Models\Role::RRHH,
                 ]);
         });
-        
+
         Gate::define('consultarSustituciones', function (User $user): bool {
             return $user->isSuperAdmin()
                 || $user->hasRole([
