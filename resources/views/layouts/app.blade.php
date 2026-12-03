@@ -242,44 +242,78 @@
             @endhasanyrole
 
             <!-- Módulo 4: Control Económico y Horas -->
-            @hasanyrole(['admin', 'accountant'])
+            @can('viewAny', \App\Models\TarifaFacturacion::class)
+
             <div>
                 <div
                     class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
+
                     <span>4. Control Económico</span>
                     <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
                 </div>
+
                 <div class="space-y-1">
+
+                    @hasanyrole(['admin', 'accountant'])
+
                     <a href="{{ route('economia.informes') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.informes*') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
                             </path>
                         </svg>
+
                         <span>Costes y Rentabilidad</span>
                     </a>
+
                     <a href="{{ route('economia.tarifas') }}"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.tarifas*') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.tarifas') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
                             </path>
                         </svg>
+
                         <span>Tarifas de Coste</span>
                     </a>
+
+                    @endhasanyrole
+
+                    <a href="{{ route('economia.tarifas-facturacion') }}"
+                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.tarifas-facturacion') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h7l5 5v11a2 2 0 01-2 2z">
+                            </path>
+                        </svg>
+
+                        <span>Tarifas de Facturación</span>
+                    </a>
+
+                    @hasanyrole(['admin', 'accountant'])
+
                     <a href="{{ route('economia.movimientos') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.movimientos*') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z">
                             </path>
                         </svg>
+
                         <span>Ingresos y Gastos</span>
                     </a>
+
+                    @endhasanyrole
+
                 </div>
             </div>
-            @endhasanyrole
+
+            @endcan
 
 
             <!-- Coordinación Operativa -->

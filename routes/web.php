@@ -21,6 +21,7 @@ use App\Livewire\Services\ServiceNeedsManager;
 use Illuminate\Support\Facades\Route;
 use App\Models\Empleado;
 use App\Livewire\Coordinacion\AusenciasSustituciones;
+use App\Livewire\Economics\ServiceRateManager;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,8 +75,16 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::prefix('economia')->name('economia.')->group(function () {
-        Route::get('/informes', EconomicsDashboard::class)->name('informes');
-        Route::get('/tarifas', CostRateManager::class)->name('tarifas');
+        Route::get('/informes', EconomicsDashboard::class)
+            ->name('informes');
+
+        Route::get('/tarifas', CostRateManager::class)
+            ->name('tarifas');
+
+        Route::get('/tarifas-facturacion', ServiceRateManager::class)
+            ->can('viewAny', \App\Models\TarifaFacturacion::class)
+            ->name('tarifas-facturacion');
+
         Route::get('/movimientos', EconomicMovementsManager::class)
             ->can('viewAny', \App\Models\MovimientoEconomico::class)
             ->name('movimientos');
