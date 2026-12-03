@@ -695,8 +695,16 @@ class ServiceReportServiceTest extends TestCase
         $this->assertSame(180.0, $informe['importe_facturable']);
         $this->assertFalse($informe['facturacion_incompleta']);
     }
+
     public function test_aplica_la_tarifa_vigente_en_la_fecha_de_cada_servicio(): void
     {
+        $this->travelTo(
+            \Carbon\Carbon::parse(
+                '2027-01-01 12:00:00',
+                'Europe/Madrid'
+            )
+        );
+
         $cliente = Cliente::create([
             'razon_social' => 'Ayuntamiento de Pruebas',
         ]);
@@ -791,7 +799,17 @@ class ServiceReportServiceTest extends TestCase
         $this->assertSame(16.0, $informe['horas_facturables']);
         $this->assertSame(380.0, $informe['importe_facturable']);
         $this->assertFalse($informe['facturacion_incompleta']);
+        $this->assertSame(
+            'validado',
+            $informe['detalle'][0]['estado_servicio']
+        );
+
+        $this->assertSame(
+            'validado',
+            $informe['detalle'][1]['estado_servicio']
+        );
     }
+
     public function test_no_factura_horas_planificadas_de_turnos_sin_cubrir(): void
     {
         $cliente = Cliente::create([
@@ -1330,5 +1348,512 @@ class ServiceReportServiceTest extends TestCase
             $consultasTarifas,
             'Las tarifas deben cargarse mediante una única consulta.'
         );
+    }
+
+    public function test_un_servicio_sin_cobertura_no_puede_tener_facturacion_completa(): void
+    {
+        $this->travelTo(
+            \Carbon\Carbon::parse(
+                '2026-12-03 12:00:00',
+                'Europe/Madrid'
+            )
+        );
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $instalacion = \App\Models\Instalacion::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Piscina Municipal',
+        ]);
+
+        $proyecto->instalaciones()->attach($instalacion->id);
+
+        $actividad = \App\Models\Actividad::create([
+            'nombre' => 'Socorrismo',
+            'activo' => true,
+        ]);
+
+        $categoria = \App\Models\Categoria::create([
+            'nombre' => 'Socorrista',
+            'codigo' => 'SOC',
+            'activo' => true,
+        ]);
+
+        \App\Models\Turno::create([
+            'proyecto_id' => $proyecto->id,
+            'instalacion_id' => $instalacion->id,
+            'actividad_id' => $actividad->id,
+            'categoria_id' => $categoria->id,
+            'fecha' => '2026-11-25',
+            'hora_inicio' => '2026-11-25 10:00:00',
+            'hora_fin' => '2026-11-25 18:00:00',
+            'plazas_necesarias' => 1,
+            'estado' => \App\Models\Turno::ESTADO_PUBLICADO,
+        ]);
+
+        \App\Models\TarifaFacturacion::create([
+            'proyecto_id' => $proyecto->id,
+            'actividad_id' => $actividad->id,
+            'precio_hora' => 24.00,
+            'modalidad' =>
+            \App\Models\TarifaFacturacion::MODALIDAD_HORAS_REALES,
+            'fecha_inicio' => '2026-01-01',
+            'fecha_fin' => null,
+        ]);
+
+        $informe = app(ServiceReportService::class)
+            ->obtenerInformeServicios(
+                $proyecto,
+                '2026-11-01',
+                '2026-11-30'
+            );
+
+        $this->assertSame(1, $informe['turnos_planificados']);
+        $this->assertSame(0, $informe['turnos_prestados']);
+        $this->assertSame(8.0, $informe['horas_planificadas']);
+        $this->assertSame(0.0, $informe['horas_realizadas']);
+        $this->assertSame(0.0, $informe['horas_facturables']);
+        $this->assertSame(0.0, $informe['importe_facturable']);
+
+        $this->assertEmpty(
+            $informe['detalle'][0]['profesionales']
+        );
+
+        $this->assertTrue(
+            $informe['detalle'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['resumen'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['facturacion_incompleta']
+        );
+
+        $this->assertSame(
+            'sin_cobertura',
+            $informe['detalle'][0]['estado_servicio']
+        );
+    }
+
+    public function test_un_servicio_con_cobertura_parcial_factura_solo_las_horas_validadas(): void
+    {
+        $this->travelTo(
+            \Carbon\Carbon::parse(
+                '2026-12-03 12:00:00',
+                'Europe/Madrid'
+            )
+        );
+
+        $cliente = Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $instalacion = \App\Models\Instalacion::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Piscina Municipal',
+        ]);
+
+        $proyecto->instalaciones()->attach($instalacion->id);
+
+        $actividad = \App\Models\Actividad::create([
+            'nombre' => 'Socorrismo',
+            'activo' => true,
+        ]);
+
+        $categoria = \App\Models\Categoria::create([
+            'nombre' => 'Socorrista',
+            'codigo' => 'SOC',
+            'activo' => true,
+        ]);
+
+        $turno = \App\Models\Turno::create([
+            'proyecto_id' => $proyecto->id,
+            'instalacion_id' => $instalacion->id,
+            'actividad_id' => $actividad->id,
+            'categoria_id' => $categoria->id,
+            'fecha' => '2026-11-25',
+            'hora_inicio' => '2026-11-25 10:00:00',
+            'hora_fin' => '2026-11-25 18:00:00',
+            'plazas_necesarias' => 3,
+            'estado' => \App\Models\Turno::ESTADO_PUBLICADO,
+        ]);
+
+        foreach (['12345678Z', '87654321X'] as $indice => $dni) {
+            $empleado = \App\Models\Empleado::create([
+                'nombre' => 'Empleado ' . ($indice + 1),
+                'apellidos' => 'Prueba',
+                'dni' => $dni,
+                'categoria_id' => $categoria->id,
+            ]);
+
+            $asignacion = \App\Models\Asignacion::create([
+                'turno_id' => $turno->id,
+                'empleado_id' => $empleado->id,
+                'estado' => \App\Models\Asignacion::ESTADO_ASIGNADO,
+            ]);
+
+            \App\Models\RegistroHora::create([
+                'asignacion_id' => $asignacion->id,
+                'inicio_real' => '2026-11-25 10:00:00',
+                'fin_real' => '2026-11-25 18:00:00',
+                'descanso_minutos' => 0,
+                'horas_computables' => 8,
+                'estado' => \App\Models\RegistroHora::ESTADO_VALIDADO,
+            ]);
+        }
+
+        \App\Models\TarifaFacturacion::create([
+            'proyecto_id' => $proyecto->id,
+            'actividad_id' => $actividad->id,
+            'precio_hora' => 24.00,
+            'modalidad' =>
+            \App\Models\TarifaFacturacion::MODALIDAD_HORAS_REALES,
+            'fecha_inicio' => '2026-01-01',
+            'fecha_fin' => null,
+        ]);
+
+        $informe = app(ServiceReportService::class)
+            ->obtenerInformeServicios(
+                $proyecto,
+                '2026-11-01',
+                '2026-11-30'
+            );
+
+        $this->assertSame(1, $informe['turnos_planificados']);
+        $this->assertSame(1, $informe['turnos_prestados']);
+        $this->assertSame(3, $informe['plazas_requeridas']);
+        $this->assertSame(2, $informe['profesionales']);
+
+        $this->assertSame(24.0, $informe['horas_planificadas']);
+        $this->assertSame(16.0, $informe['horas_realizadas']);
+        $this->assertSame(16.0, $informe['horas_facturables']);
+        $this->assertSame(384.0, $informe['importe_facturable']);
+
+        $this->assertCount(
+            2,
+            $informe['detalle'][0]['profesionales']
+        );
+
+        $this->assertTrue(
+            $informe['detalle'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['resumen'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['facturacion_incompleta']
+        );
+
+        $this->assertSame(
+            'cobertura_parcial',
+            $informe['detalle'][0]['estado_servicio']
+        );
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('modalidadesFacturacion')]
+    public function test_no_factura_servicios_futuros_aunque_tengan_registros_validados(
+        string $modalidad,
+        string $fechaReferencia
+    ): void {
+        $this->travelTo(
+            \Carbon\Carbon::parse(
+                $fechaReferencia,
+                'Europe/Madrid'
+            )
+        );
+
+        $cliente = Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $instalacion = \App\Models\Instalacion::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Piscina Municipal',
+        ]);
+
+        $proyecto->instalaciones()->attach($instalacion->id);
+
+        $actividad = \App\Models\Actividad::create([
+            'nombre' => 'Socorrismo',
+            'activo' => true,
+        ]);
+
+        $categoria = \App\Models\Categoria::create([
+            'nombre' => 'Socorrista',
+            'codigo' => 'SOC',
+            'activo' => true,
+        ]);
+
+        $empleado = \App\Models\Empleado::create([
+            'nombre' => 'Empleado',
+            'apellidos' => 'Prueba',
+            'dni' => '12345678Z',
+            'categoria_id' => $categoria->id,
+        ]);
+
+        $turno = \App\Models\Turno::create([
+            'proyecto_id' => $proyecto->id,
+            'instalacion_id' => $instalacion->id,
+            'actividad_id' => $actividad->id,
+            'categoria_id' => $categoria->id,
+            'fecha' => '2026-12-04',
+            'hora_inicio' => '2026-12-04 10:00:00',
+            'hora_fin' => '2026-12-04 18:00:00',
+            'plazas_necesarias' => 1,
+            'estado' => \App\Models\Turno::ESTADO_PUBLICADO,
+        ]);
+
+        $asignacion = \App\Models\Asignacion::create([
+            'turno_id' => $turno->id,
+            'empleado_id' => $empleado->id,
+            'estado' => \App\Models\Asignacion::ESTADO_ASIGNADO,
+        ]);
+
+        \App\Models\RegistroHora::create([
+            'asignacion_id' => $asignacion->id,
+            'inicio_real' => '2026-12-04 10:00:00',
+            'fin_real' => '2026-12-04 18:00:00',
+            'descanso_minutos' => 0,
+            'horas_computables' => 8,
+            'estado' => \App\Models\RegistroHora::ESTADO_VALIDADO,
+        ]);
+
+        \App\Models\TarifaFacturacion::create([
+            'proyecto_id' => $proyecto->id,
+            'actividad_id' => $actividad->id,
+            'precio_hora' => 24.00,
+            'modalidad' => $modalidad,
+            'fecha_inicio' => '2026-01-01',
+            'fecha_fin' => null,
+        ]);
+
+        $informe = app(ServiceReportService::class)
+            ->obtenerInformeServicios(
+                $proyecto,
+                '2026-12-01',
+                '2026-12-31'
+            );
+
+        $this->assertSame(1, $informe['turnos_planificados']);
+        $this->assertSame(8.0, $informe['horas_planificadas']);
+
+        $this->assertSame(0, $informe['turnos_prestados']);
+        $this->assertSame(0, $informe['profesionales']);
+        $this->assertSame(0.0, $informe['horas_realizadas']);
+        $this->assertSame(0.0, $informe['horas_facturables']);
+        $this->assertSame(0.0, $informe['importe_facturable']);
+
+        $this->assertSame(
+            0.0,
+            $informe['detalle'][0]['horas_realizadas']
+        );
+
+        $this->assertSame(
+            0.0,
+            $informe['detalle'][0]['profesionales'][0]['horas_realizadas']
+        );
+
+        $this->assertTrue(
+            $informe['detalle'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['facturacion_incompleta']
+        );
+
+        $this->assertSame(
+            $fechaReferencia === '2026-12-03 12:00:00'
+                ? 'programado'
+                : 'en_curso',
+            $informe['detalle'][0]['estado_servicio']
+        );
+    }
+
+
+    public static function modalidadesFacturacion(): array
+    {
+        return [
+            'horas reales - servicio futuro' => [
+                \App\Models\TarifaFacturacion::MODALIDAD_HORAS_REALES,
+                '2026-12-03 12:00:00',
+            ],
+            'horas planificadas - servicio futuro' => [
+                \App\Models\TarifaFacturacion::MODALIDAD_HORAS_PLANIFICADAS,
+                '2026-12-03 12:00:00',
+            ],
+            'horas reales - servicio en curso' => [
+                \App\Models\TarifaFacturacion::MODALIDAD_HORAS_REALES,
+                '2026-12-04 12:00:00',
+            ],
+            'horas planificadas - servicio en curso' => [
+                \App\Models\TarifaFacturacion::MODALIDAD_HORAS_PLANIFICADAS,
+                '2026-12-04 12:00:00',
+            ],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('estadosOperativosPendientes')]
+    public function test_identifica_estados_operativos_pendientes(
+        ?string $estadoRegistro,
+        string $estadoEsperado,
+        string $finReal
+    ): void {
+        $this->travelTo(
+            \Carbon\Carbon::parse(
+                '2026-12-03 12:00:00',
+                'Europe/Madrid'
+            )
+        );
+
+        $cliente = Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $instalacion = \App\Models\Instalacion::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Piscina Municipal',
+        ]);
+
+        $proyecto->instalaciones()->attach($instalacion->id);
+
+        $actividad = \App\Models\Actividad::create([
+            'nombre' => 'Socorrismo',
+            'activo' => true,
+        ]);
+
+        $categoria = \App\Models\Categoria::create([
+            'nombre' => 'Socorrista',
+            'codigo' => 'SOC',
+            'activo' => true,
+        ]);
+
+        $empleado = \App\Models\Empleado::create([
+            'nombre' => 'Empleado',
+            'apellidos' => 'Prueba',
+            'dni' => '12345678Z',
+            'categoria_id' => $categoria->id,
+        ]);
+
+        $turno = \App\Models\Turno::create([
+            'proyecto_id' => $proyecto->id,
+            'instalacion_id' => $instalacion->id,
+            'actividad_id' => $actividad->id,
+            'categoria_id' => $categoria->id,
+            'fecha' => '2026-11-25',
+            'hora_inicio' => '2026-11-25 10:00:00',
+            'hora_fin' => '2026-11-25 18:00:00',
+            'plazas_necesarias' => 1,
+            'estado' => \App\Models\Turno::ESTADO_PUBLICADO,
+        ]);
+
+        $asignacion = \App\Models\Asignacion::create([
+            'turno_id' => $turno->id,
+            'empleado_id' => $empleado->id,
+            'estado' => \App\Models\Asignacion::ESTADO_ASIGNADO,
+        ]);
+
+        if ($estadoRegistro !== null) {
+            \App\Models\RegistroHora::create([
+                'asignacion_id' => $asignacion->id,
+                'inicio_real' => '2026-11-25 10:00:00',
+                'fin_real' => $finReal,
+                'descanso_minutos' => 0,
+                'horas_computables' => 8,
+                'estado' => $estadoRegistro,
+            ]);
+        }
+
+        \App\Models\TarifaFacturacion::create([
+            'proyecto_id' => $proyecto->id,
+            'actividad_id' => $actividad->id,
+            'precio_hora' => 24.00,
+            'modalidad' =>
+            \App\Models\TarifaFacturacion::MODALIDAD_HORAS_REALES,
+            'fecha_inicio' => '2026-01-01',
+            'fecha_fin' => null,
+        ]);
+
+        $informe = app(ServiceReportService::class)
+            ->obtenerInformeServicios(
+                $proyecto,
+                '2026-11-01',
+                '2026-11-30'
+            );
+
+        $this->assertSame(
+            $estadoEsperado,
+            $informe['detalle'][0]['estado_servicio']
+        );
+
+        $this->assertSame(0, $informe['turnos_prestados']);
+        $this->assertSame(0, $informe['profesionales']);
+        $this->assertSame(0.0, $informe['horas_realizadas']);
+        $this->assertSame(0.0, $informe['horas_facturables']);
+        $this->assertSame(0.0, $informe['importe_facturable']);
+
+        $this->assertTrue(
+            $informe['detalle'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['resumen'][0]['facturacion_incompleta']
+        );
+
+        $this->assertTrue(
+            $informe['facturacion_incompleta']
+        );
+    }
+
+    public static function estadosOperativosPendientes(): array
+    {
+        return [
+            'pendiente de registro' => [
+                null,
+                'pendiente_registro',
+                '2026-11-25 18:00:00',
+            ],
+
+            'pendiente de validacion' => [
+                \App\Models\RegistroHora::ESTADO_PENDIENTE,
+                'pendiente_validacion',
+                '2026-11-25 18:00:00',
+            ],
+
+            'registro inconsistente' => [
+                \App\Models\RegistroHora::ESTADO_VALIDADO,
+                'registro_inconsistente',
+                '2026-12-04 18:00:00',
+            ],
+        ];
     }
 }

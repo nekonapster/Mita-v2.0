@@ -90,8 +90,11 @@ class ServiceReportService
                 ->pluck('registroHora')
                 ->filter(
                     fn($registro) =>
-                    $registro !== null
-                        && $registro->estado === RegistroHora::ESTADO_VALIDADO
+                    $this->registroEsComputable(
+                        $registro,
+                        $turno,
+                        $ahora
+                    )
                 );
 
             $horasRealizadasTurno = (float) $registrosValidados
@@ -100,8 +103,11 @@ class ServiceReportService
             $asignacionesConPrestacion = $turno->asignacionesActivas
                 ->filter(
                     fn($asignacion) =>
-                    $asignacion->registroHora !== null
-                        && $asignacion->registroHora->estado === RegistroHora::ESTADO_VALIDADO
+                    $this->registroEsComputable(
+                        $asignacion->registroHora,
+                        $turno,
+                        $ahora
+                    )
                         && (float) $asignacion->registroHora->horas_computables > 0
                 );
 
@@ -113,16 +119,16 @@ class ServiceReportService
                 }
             }
 
-            $facturacionIncompletaTurno = $turno->asignacionesActivas
-                ->contains(
-                    fn($asignacion) => (
-                        $asignacion->registroHora !== null
-                        && $asignacion->registroHora->estado === RegistroHora::ESTADO_PENDIENTE
+            $facturacionIncompletaTurno =
+                $turno->hora_fin->greaterThan($ahora)
+                || $turno->asignacionesActivas->count() < $turno->plazas_necesarias
+                || $turno->asignacionesActivas->contains(
+                    fn($asignacion) =>
+                    !$this->registroEsComputable(
+                        $asignacion->registroHora,
+                        $turno,
+                        $ahora
                     )
-                        || (
-                            $asignacion->registroHora === null
-                            && $turno->hora_fin->lessThanOrEqualTo($ahora)
-                        )
                 );
 
             $fechaTurno = $turno->fecha->toDateString();
@@ -183,12 +189,15 @@ class ServiceReportService
                 $facturacionIncompleta || $facturacionIncompletaTurno;
 
             $profesionalesTurno = $turno->asignacionesActivas
-                ->map(function ($asignacion) {
+                ->map(function ($asignacion) use ($turno, $ahora) {
                     $empleado = $asignacion->empleado;
                     $registro = $asignacion->registroHora;
 
-                    $validado = $registro !== null
-                        && $registro->estado === RegistroHora::ESTADO_VALIDADO;
+                    $validado = $this->registroEsComputable(
+                        $registro,
+                        $turno,
+                        $ahora
+                    );
 
                     return [
                         'empleado_id' => $asignacion->empleado_id,
@@ -223,8 +232,13 @@ class ServiceReportService
             $detalle[] = [
                 'turno_id' => $turno->id,
                 'fecha' => $turno->fecha->toDateString(),
+
+                'instalacion_id' => $turno->instalacion_id,
                 'instalacion' => $turno->instalacion?->nombre,
+
+                'actividad_id' => $turno->actividad_id,
                 'actividad' => $turno->actividad?->nombre,
+
                 'categoria' => $turno->categoria?->nombre,
                 'plazas_requeridas' => $turno->plazas_necesarias,
                 'horas_planificadas' => round($horasPlanificadasTurno, 2),
@@ -235,6 +249,10 @@ class ServiceReportService
                     : null,
                 'importe_facturable' => round($importeFacturableTurno, 2),
                 'modalidad' => $tarifa?->modalidad,
+                'estado_servicio' => $this->determinarEstadoServicio(
+                    $turno,
+                    $ahora
+                ),
                 'facturacion_incompleta' => $facturacionIncompletaTurno,
                 'profesionales' => $profesionalesTurno,
             ];
@@ -251,6 +269,126 @@ class ServiceReportService
             'importe_facturable' => round($importeFacturable, 2),
             'facturacion_incompleta' => $facturacionIncompleta,
             'detalle' => $detalle,
+            'resumen' => $this->generarResumenAgrupado($detalle),
         ];
+    }
+
+    private function determinarEstadoServicio(
+        Turno $turno,
+        Carbon $ahora
+    ): string {
+        if ($turno->hora_inicio->greaterThan($ahora)) {
+            return 'programado';
+        }
+
+        if ($turno->hora_fin->greaterThan($ahora)) {
+            return 'en_curso';
+        }
+
+        $asignaciones = $turno->asignacionesActivas;
+
+        if ($asignaciones->isEmpty()) {
+            return 'sin_cobertura';
+        }
+
+        if ($asignaciones->count() < $turno->plazas_necesarias) {
+            return 'cobertura_parcial';
+        }
+
+        if ($asignaciones->contains(
+            fn($asignacion) => $asignacion->registroHora === null
+        )) {
+            return 'pendiente_registro';
+        }
+
+        if ($asignaciones->contains(
+            fn($asignacion) =>
+            $asignacion->registroHora->estado
+                === RegistroHora::ESTADO_PENDIENTE
+        )) {
+            return 'pendiente_validacion';
+        }
+
+        if ($asignaciones->contains(
+            fn($asignacion) =>
+            !$this->registroEsComputable(
+                $asignacion->registroHora,
+                $turno,
+                $ahora
+            )
+        )) {
+            return 'registro_inconsistente';
+        }
+
+        return 'validado';
+    }
+
+    private function registroEsComputable(
+        ?RegistroHora $registro,
+        Turno $turno,
+        Carbon $ahora
+    ): bool {
+        return $registro !== null
+            && $registro->estado === RegistroHora::ESTADO_VALIDADO
+            && $turno->hora_inicio->lessThanOrEqualTo($ahora)
+            && $registro->inicio_real !== null
+            && $registro->fin_real !== null
+            && $registro->fin_real->lessThanOrEqualTo($ahora);
+    }
+
+    private function generarResumenAgrupado(array $detalle): array
+    {
+        return collect($detalle)
+            ->groupBy(fn(array $servicio) => json_encode([
+                $servicio['instalacion_id'],
+                $servicio['actividad_id'],
+            ]))
+            ->map(function ($servicios): array {
+                $primero = $servicios->first();
+
+                return [
+                    'instalacion_id' => $primero['instalacion_id'],
+
+                    'instalacion' => $primero['instalacion'],
+
+                    'actividad_id' => $primero['actividad_id'],
+
+                    'actividad' => $primero['actividad'],
+
+                    'turnos_planificados' => $servicios->count(),
+
+                    'plazas_requeridas' => $servicios
+                        ->sum('plazas_requeridas'),
+
+                    'horas_planificadas' => round(
+                        $servicios->sum('horas_planificadas'),
+                        2
+                    ),
+
+                    'horas_realizadas' => round(
+                        $servicios->sum('horas_realizadas'),
+                        2
+                    ),
+
+                    'horas_facturables' => round(
+                        $servicios->sum('horas_facturables'),
+                        2
+                    ),
+
+                    'importe_facturable' => round(
+                        $servicios->sum('importe_facturable'),
+                        2
+                    ),
+
+                    'facturacion_incompleta' => $servicios
+                        ->contains('facturacion_incompleta', true),
+                ];
+            })
+            ->sortBy([
+                ['instalacion', 'asc'],
+                ['actividad', 'asc'],
+            ])
+            ->values()
+            ->all();
     }
 }

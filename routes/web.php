@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 use App\Models\Empleado;
 use App\Livewire\Coordinacion\AusenciasSustituciones;
 use App\Livewire\Economics\ServiceRateManager;
+use App\Livewire\Economics\ServiceReportManager;
 
 /*
 |--------------------------------------------------------------------------
@@ -84,6 +85,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/tarifas-facturacion', ServiceRateManager::class)
             ->can('viewAny', \App\Models\TarifaFacturacion::class)
             ->name('tarifas-facturacion');
+
+        Route::get('/informes-svc', ServiceReportManager::class)
+            ->can('consultarInformesSVC')
+            ->name('informes-svc');
 
         Route::get('/movimientos', EconomicMovementsManager::class)
             ->can('viewAny', \App\Models\MovimientoEconomico::class)

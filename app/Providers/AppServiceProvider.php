@@ -59,6 +59,14 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        Gate::define('consultarInformesSVC', function (User $user): bool {
+            return $user->isAdmin()
+                || $user->hasRole([
+                    \App\Models\Role::ACCOUNTANT,
+                    \App\Models\Role::RRHH,
+                ]);
+        });
+
         Gate::define('consultarJornadas', function (User $user): bool {
             return $user->isSuperAdmin()
                 || $user->hasRole([
