@@ -5,19 +5,38 @@
     </div>
 
     @if (session('status'))
-        <div class="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
-            {{ session('status') }}
+    <div class="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
+        {{ session('status') }}
+    </div>
+    @endif
+
+    @if (session('session_expired'))
+    <div role="alert" class="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-400">
+
+        <div class="flex items-start gap-2">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z">
+                </path>
+            </svg>
+
+            <div>
+                <p class="font-semibold">Sesión caducada</p>
+                <p class="mt-1">{{ session('session_expired') }}</p>
+            </div>
         </div>
+
+    </div>
     @endif
 
     @if ($errors->any())
-        <div class="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
-            <ul class="list-disc list-inside space-y-1">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
+    <div class="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
+        <ul class="list-disc list-inside space-y-1">
+            @foreach ($errors->all() as $error)
+            <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
     @endif
 
     <form method="POST" action="{{ route('login') }}" class="space-y-4" id="loginForm">
@@ -25,7 +44,8 @@
 
         <div>
             <label for="email" class="block text-xs font-medium text-slate-300">Correo Electrónico</label>
-            <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+            <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
+                autocomplete="username"
                 class="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 shadow-sm focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500">
         </div>
 
@@ -33,9 +53,9 @@
             <div class="flex items-center justify-between">
                 <label for="password" class="block text-xs font-medium text-slate-300">Contraseña</label>
                 @if (Route::has('password.request'))
-                    <a href="{{ route('password.request') }}" class="text-xs font-medium text-cyan-400 hover:text-cyan-300">
-                        ¿Olvidaste tu contraseña?
-                    </a>
+                <a href="{{ route('password.request') }}" class="text-xs font-medium text-cyan-400 hover:text-cyan-300">
+                    ¿Olvidaste tu contraseña?
+                </a>
                 @endif
             </div>
             <input id="password" type="password" name="password" required autocomplete="current-password"
