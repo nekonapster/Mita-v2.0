@@ -119,6 +119,123 @@ class ServiceReportManager extends Component
         );
     }
 
+    public function exportarPdf(): ?\Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        Gate::authorize('exportarInformesSVC');
+
+        $informeCompleto = $this->obtenerInformeParaExportar();
+
+        if ($informeCompleto === null) {
+            return null;
+        }
+
+        $proyecto = Proyecto::query()
+            ->with('cliente')
+            ->findOrFail($this->proyectoId);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+            'pdf.informe-svc',
+            [
+                'proyecto' => $proyecto,
+                'fechaDesde' => $this->fechaDesde,
+                'fechaHasta' => $this->fechaHasta,
+                'informe' => $informeCompleto,
+            ]
+        )->setPaper('a4', 'landscape');
+
+        $nombreArchivo = sprintf(
+            'informe-svc-%s-%s.pdf',
+            $this->fechaDesde,
+            $this->fechaHasta
+        );
+
+        return response()->streamDownload(
+            function () use ($pdf) {
+                echo $pdf->output();
+            },
+            $nombreArchivo,
+            ['Content-Type' => 'application/pdf']
+        );
+    }
+
+    public function exportarExcel(): ?\Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        Gate::authorize('exportarInformesSVC');
+
+        $informeCompleto = $this->obtenerInformeParaExportar();
+
+        if ($informeCompleto === null) {
+            return null;
+        }
+
+        $proyecto = Proyecto::query()
+            ->with('cliente')
+            ->findOrFail($this->proyectoId);
+
+        $libro = app(\App\Services\ServiceReportExcelService::class)
+            ->generarLibro(
+                $informeCompleto,
+                $proyecto->cliente->razon_social,
+                $proyecto->nombre,
+                $this->fechaDesde,
+                $this->fechaHasta
+            );
+
+        $nombreArchivo = sprintf(
+            'informe-svc-%s-%s.xlsx',
+            $this->fechaDesde,
+            $this->fechaHasta
+        );
+
+        return response()->streamDownload(
+            function () use ($libro) {
+                $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx(
+                    $libro
+                );
+
+                $writer->save('php://output');
+
+                $libro->disconnectWorksheets();
+            },
+            $nombreArchivo,
+            [
+                'Content-Type' =>
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ]
+        );
+    }
+
+    private function obtenerInformeParaExportar(): ?array
+    {
+        if ($this->informe === null || $this->informeCacheId === null) {
+            $this->addError(
+                'informe',
+                'Debes generar el informe antes de exportarlo.'
+            );
+
+            return null;
+        }
+
+        $clave = $this->claveCacheInforme();
+
+        $informeCompleto = $clave !== null
+            ? Cache::get($clave)
+            : null;
+
+        if ($informeCompleto === null) {
+            $this->invalidarInforme();
+
+            $this->addError(
+                'informe',
+                'El informe ha caducado. Debes generarlo nuevamente.'
+            );
+
+            return null;
+        }
+
+        return $informeCompleto;
+    }
+
     public function generarInforme(): void
     {
         Gate::authorize('consultarInformesSVC');

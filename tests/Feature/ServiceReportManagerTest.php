@@ -1400,4 +1400,601 @@ class ServiceReportManagerTest extends TestCase
             $informe['facturacion_incompleta']
         );
     }
+
+    public function test_no_se_puede_exportar_un_pdf_sin_generar_previamente_el_informe(): void
+    {
+        $usuario = $this->crearUsuarioConRol(
+            \App\Models\Role::ACCOUNTANT
+        );
+
+        \Livewire\Livewire::actingAs($usuario)
+            ->test(\App\Livewire\Economics\ServiceReportManager::class)
+            ->assertSet('informe', null)
+            ->call('exportarPdf')
+            ->assertHasErrors(['informe'])
+            ->assertNoFileDownloaded();
+    }
+
+    public function test_no_se_puede_exportar_un_pdf_si_el_informe_ha_caducado(): void
+    {
+        $usuario = $this->crearUsuarioConRol(
+            \App\Models\Role::ACCOUNTANT
+        );
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        \Livewire\Livewire::actingAs($usuario)
+            ->test(\App\Livewire\Economics\ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->assertSet('informe.turnos_planificados', 0)
+            ->tap(function () {
+                $this->travel(6)->minutes();
+            })
+            ->call('exportarPdf')
+            ->assertHasErrors(['informe'])
+            ->assertSet('informe', null)
+            ->assertSet('informeCacheId', null)
+            ->assertNoFileDownloaded();
+    }
+
+    public function test_el_gate_de_exportacion_svc_respeta_los_permisos(): void
+    {
+        $permisos = [
+            Role::SUPERADMIN => true,
+            Role::ADMIN => true,
+            Role::ACCOUNTANT => true,
+            Role::RRHH => false,
+            Role::PLANNER => false,
+            Role::COORDINATOR => false,
+            Role::EMPLOYEE => false,
+        ];
+
+        foreach ($permisos as $rol => $permitido) {
+            $usuario = $this->crearUsuarioConRol($rol);
+
+            $this->assertSame(
+                $permitido,
+                \Illuminate\Support\Facades\Gate::forUser($usuario)
+                    ->allows('exportarInformesSVC'),
+                "Permiso de exportación incorrecto para el rol {$rol}"
+            );
+        }
+    }
+
+    public function test_rrhh_no_puede_ejecutar_la_exportacion_pdf(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::RRHH);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->assertStatus(200)
+            ->call('exportarPdf')
+            ->assertForbidden();
+    }
+
+    public function test_contabilidad_puede_descargar_un_informe_svc_en_pdf(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->call('exportarPdf')
+            ->assertHasNoErrors()
+            ->assertFileDownloaded(
+                'informe-svc-2026-11-01-2026-11-30.pdf'
+            );
+    }
+
+    public function test_el_pdf_recibe_los_datos_del_informe_svc(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $pdf = \Mockery::mock(\Barryvdh\DomPDF\PDF::class);
+
+        \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')
+            ->once()
+            ->withArgs(function ($vista, $datos) use ($proyecto, $cliente) {
+                return $vista === 'pdf.informe-svc'
+                    && $datos['proyecto']->id === $proyecto->id
+                    && $datos['proyecto']->cliente->id === $cliente->id
+                    && $datos['fechaDesde'] === '2026-11-01'
+                    && $datos['fechaHasta'] === '2026-11-30'
+                    && $datos['informe']['turnos_planificados'] === 0
+                    && array_key_exists('resumen', $datos['informe'])
+                    && array_key_exists('detalle', $datos['informe']);
+            })
+            ->andReturn($pdf);
+
+        $pdf->shouldReceive('setPaper')
+            ->once()
+            ->with('a4', 'landscape')
+            ->andReturnSelf();
+
+        $pdf->shouldReceive('output')
+            ->once()
+            ->andReturn('%PDF-1.4');
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->call('exportarPdf')
+            ->assertFileDownloaded(
+                'informe-svc-2026-11-01-2026-11-30.pdf'
+            );
+    }
+
+    public function test_el_boton_de_exportacion_pdf_respeta_los_permisos(): void
+    {
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $permisos = [
+            Role::SUPERADMIN => true,
+            Role::ADMIN => true,
+            Role::ACCOUNTANT => true,
+            Role::RRHH => false,
+        ];
+
+        foreach ($permisos as $rol => $permitido) {
+            $usuario = $this->crearUsuarioConRol($rol);
+
+            $componente = Livewire::actingAs($usuario)
+                ->test(ServiceReportManager::class)
+                ->assertDontSeeHtml('id="svc-exportar-pdf"')
+                ->set('proyectoId', $proyecto->id)
+                ->set('fechaDesde', '2026-11-01')
+                ->set('fechaHasta', '2026-11-30')
+                ->call('generarInforme')
+                ->assertHasNoErrors();
+
+            if ($permitido) {
+                $componente->assertSeeHtml('id="svc-exportar-pdf"');
+            } else {
+                $componente->assertDontSeeHtml('id="svc-exportar-pdf"');
+            }
+        }
+    }
+
+    public function test_el_pdf_exporta_todos_los_servicios_sin_limitarse_a_la_paginacion(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $detalle = array_map(
+            fn(int $numero) => [
+                'turno_id' => $numero,
+                'fecha' => '2026-11-15',
+                'instalacion' => 'Piscina Municipal',
+                'actividad' => 'Socorrismo',
+                'categoria' => 'Socorrista',
+                'plazas_requeridas' => 1,
+                'horas_planificadas' => 8.00,
+                'horas_realizadas' => 8.00,
+                'horas_facturables' => 8.00,
+                'precio_hora' => 24.00,
+                'importe_facturable' => 192.00,
+                'modalidad' => 'horas_reales',
+                'estado_servicio' => 'validado',
+                'facturacion_incompleta' => false,
+                'profesionales' => [],
+            ],
+            range(1, 30)
+        );
+
+        $informe = [
+            'turnos_planificados' => 30,
+            'turnos_prestados' => 30,
+            'plazas_requeridas' => 30,
+            'profesionales' => 1,
+            'horas_planificadas' => 240.00,
+            'horas_realizadas' => 240.00,
+            'horas_facturables' => 240.00,
+            'importe_facturable' => 5760.00,
+            'facturacion_incompleta' => false,
+            'resumen' => [],
+            'detalle' => $detalle,
+        ];
+
+        $this->mock(
+            \App\Services\ServiceReportService::class,
+            function ($mock) use ($informe) {
+                $mock->shouldReceive('obtenerInformeServicios')
+                    ->once()
+                    ->andReturn($informe);
+            }
+        );
+
+        $pdf = \Mockery::mock(\Barryvdh\DomPDF\PDF::class);
+
+        \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')
+            ->once()
+            ->withArgs(function ($vista, $datos) use ($detalle) {
+                return $vista === 'pdf.informe-svc'
+                    && $datos['informe']['detalle'] === $detalle
+                    && $datos['informe']['importe_facturable'] === 5760.00;
+            })
+            ->andReturn($pdf);
+
+        $pdf->shouldReceive('setPaper')
+            ->once()
+            ->with('a4', 'landscape')
+            ->andReturnSelf();
+
+        $pdf->shouldReceive('output')
+            ->once()
+            ->andReturn('%PDF-1.4');
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->assertCount('informe.detalle', 25)
+            ->call('siguientePagina')
+            ->assertCount('informe.detalle', 5)
+            ->set('busqueda', 'Sin coincidencias')
+            ->assertCount('informe.detalle', 0)
+            ->call('exportarPdf')
+            ->assertFileDownloaded(
+                'informe-svc-2026-11-01-2026-11-30.pdf'
+            );
+    }
+
+    public function test_no_se_puede_exportar_excel_sin_generar_el_informe(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->assertSet('informe', null)
+            ->call('exportarExcel')
+            ->assertHasErrors(['informe'])
+            ->assertNoFileDownloaded();
+    }
+
+    public function test_rrhh_no_puede_ejecutar_la_exportacion_excel(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::RRHH);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->assertStatus(200)
+            ->call('exportarExcel')
+            ->assertForbidden();
+    }
+
+    public function test_no_se_puede_exportar_excel_si_el_informe_ha_caducado(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->tap(function () {
+                $this->travel(6)->minutes();
+            })
+            ->call('exportarExcel')
+            ->assertHasErrors(['informe'])
+            ->assertSet('informe', null)
+            ->assertSet('informeCacheId', null)
+            ->assertNoFileDownloaded();
+    }
+
+    public function test_contabilidad_puede_descargar_un_informe_svc_en_excel(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->call('exportarExcel')
+            ->assertHasNoErrors()
+            ->assertFileDownloaded(
+                'informe-svc-2026-11-01-2026-11-30.xlsx'
+            );
+    }
+
+    public function test_la_exportacion_excel_utiliza_el_servicio_de_generacion(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $libro = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        $this->mock(
+            \App\Services\ServiceReportExcelService::class,
+            function ($mock) use ($libro) {
+                $mock->shouldReceive('generarLibro')
+                    ->once()
+                    ->withArgs(function (
+                        $informe,
+                        $cliente,
+                        $proyecto,
+                        $desde,
+                        $hasta
+                    ) {
+                        return $cliente === 'Ayuntamiento de Pruebas'
+                            && $proyecto === 'Contrato de pruebas'
+                            && $desde === '2026-11-01'
+                            && $hasta === '2026-11-30'
+                            && $informe['turnos_planificados'] === 0
+                            && array_key_exists('resumen', $informe)
+                            && array_key_exists('detalle', $informe);
+                    })
+                    ->andReturn($libro);
+            }
+        );
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->call('exportarExcel')
+            ->assertHasNoErrors()
+            ->assertFileDownloaded(
+                'informe-svc-2026-11-01-2026-11-30.xlsx'
+            );
+    }
+
+    public function test_el_excel_exporta_todos_los_servicios_sin_limitarse_a_la_paginacion(): void
+    {
+        $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
+
+        $cliente = \App\Models\Cliente::create([
+            'razon_social' => 'Ayuntamiento de Pruebas',
+        ]);
+
+        $proyecto = \App\Models\Proyecto::create([
+            'cliente_id' => $cliente->id,
+            'nombre' => 'Contrato de pruebas',
+            'fecha_inicio' => '2026-01-01',
+        ]);
+
+        $detalle = array_map(
+            fn(int $numero) => [
+                'turno_id' => $numero,
+                'fecha' => '2026-11-15',
+                'instalacion' => 'Piscina Municipal',
+                'actividad' => 'Socorrismo',
+                'categoria' => 'Socorrista',
+                'plazas_requeridas' => 1,
+                'horas_planificadas' => 8.00,
+                'horas_realizadas' => 8.00,
+                'horas_facturables' => 8.00,
+                'precio_hora' => 24.00,
+                'importe_facturable' => 192.00,
+                'modalidad' => 'horas_reales',
+                'estado_servicio' => 'validado',
+                'facturacion_incompleta' => false,
+                'profesionales' => [],
+            ],
+            range(1, 30)
+        );
+
+        $informe = [
+            'turnos_planificados' => 30,
+            'turnos_prestados' => 30,
+            'plazas_requeridas' => 30,
+            'profesionales' => 1,
+            'horas_planificadas' => 240.00,
+            'horas_realizadas' => 240.00,
+            'horas_facturables' => 240.00,
+            'importe_facturable' => 5760.00,
+            'facturacion_incompleta' => false,
+            'resumen' => [],
+            'detalle' => $detalle,
+        ];
+
+        $this->mock(
+            \App\Services\ServiceReportService::class,
+            function ($mock) use ($informe) {
+                $mock->shouldReceive('obtenerInformeServicios')
+                    ->once()
+                    ->andReturn($informe);
+            }
+        );
+
+        $servicioExcel = new \App\Services\ServiceReportExcelService();
+
+        $this->mock(
+            \App\Services\ServiceReportExcelService::class,
+            function ($mock) use ($informe, $servicioExcel) {
+                $mock->shouldReceive('generarLibro')
+                    ->once()
+                    ->with(
+                        $informe,
+                        'Ayuntamiento de Pruebas',
+                        'Contrato de pruebas',
+                        '2026-11-01',
+                        '2026-11-30'
+                    )
+                    ->andReturnUsing(function (...$argumentos) use ($servicioExcel) {
+                        $libro = $servicioExcel->generarLibro(...$argumentos);
+
+                        $hoja = $libro->getSheetByName('Detalle de servicios');
+
+                        $this->assertSame(
+                            34,
+                            $hoja->getHighestDataRow()
+                        );
+
+                        $this->assertEquals(
+                            192.00,
+                            $hoja->getCell('K34')->getValue()
+                        );
+
+                        $this->assertSame(
+                            'A4:M34',
+                            $hoja->getAutoFilter()->getRange()
+                        );
+
+                        $this->assertEquals(
+                            5760.00,
+                            $libro->getSheetByName('Resumen')
+                                ->getCell('B17')->getValue()
+                        );
+
+                        $libro->setActiveSheetIndex(0);
+
+                        return $libro;
+                    });
+            }
+        );
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors()
+            ->assertCount('informe.detalle', 25)
+            ->call('siguientePagina')
+            ->assertCount('informe.detalle', 5)
+            ->set('busqueda', 'Sin coincidencias')
+            ->assertCount('informe.detalle', 0)
+            ->call('exportarExcel')
+            ->assertHasNoErrors()
+            ->assertFileDownloaded(
+                'informe-svc-2026-11-01-2026-11-30.xlsx'
+            );
+    }
+
+    public function test_el_boton_de_exportacion_excel_respeta_los_permisos(): void
+{
+    $cliente = \App\Models\Cliente::create([
+        'razon_social' => 'Ayuntamiento de Pruebas',
+    ]);
+
+    $proyecto = \App\Models\Proyecto::create([
+        'cliente_id' => $cliente->id,
+        'nombre' => 'Contrato de pruebas',
+        'fecha_inicio' => '2026-01-01',
+    ]);
+
+    $permisos = [
+        Role::SUPERADMIN => true,
+        Role::ADMIN => true,
+        Role::ACCOUNTANT => true,
+        Role::RRHH => false,
+    ];
+
+    foreach ($permisos as $rol => $permitido) {
+        $usuario = $this->crearUsuarioConRol($rol);
+
+        $componente = Livewire::actingAs($usuario)
+            ->test(ServiceReportManager::class)
+            ->assertDontSeeHtml('id="svc-exportar-excel"')
+            ->set('proyectoId', $proyecto->id)
+            ->set('fechaDesde', '2026-11-01')
+            ->set('fechaHasta', '2026-11-30')
+            ->call('generarInforme')
+            ->assertHasNoErrors();
+
+        if ($permitido) {
+            $componente->assertSeeHtml('id="svc-exportar-excel"');
+        } else {
+            $componente->assertDontSeeHtml('id="svc-exportar-excel"');
+        }
+    }
+}
 }

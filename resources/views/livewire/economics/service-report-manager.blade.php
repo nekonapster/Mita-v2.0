@@ -18,6 +18,8 @@
     {{-- Filtros de consulta --}}
     <div id="svc-filtros-compactos" class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
 
+
+
         <div class="gap-3 items-start"
             style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));">
 
@@ -189,6 +191,65 @@
 
     {{-- Resultados del informe --}}
     @if ($informe !== null)
+
+    {{-- Acciones de exportación --}}
+    @can('exportarInformesSVC')
+
+    <div class="flex flex-wrap items-center justify-end gap-2">
+
+        <button id="svc-exportar-pdf" type="button" wire:click="exportarPdf" wire:loading.attr="disabled"
+            wire:target="exportarPdf" class="px-4 py-2 rounded-xl text-xs font-semibold
+                       bg-rose-500/10 border border-rose-500/30
+                       text-rose-400 hover:bg-rose-500/20
+                       transition flex items-center gap-2
+                       disabled:opacity-50 disabled:cursor-not-allowed">
+
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v7m0 0l-3-3m3 3l3-3M7 21h10a2 2 0
+                           002-2V9l-6-6H7a2 2 0 00-2 2v14a2 2 0 002 2z">
+                </path>
+
+            </svg>
+
+            <span wire:loading.remove wire:target="exportarPdf">
+                Exportar PDF
+            </span>
+
+            <span wire:loading wire:target="exportarPdf">
+                Generando PDF...
+            </span>
+
+        </button>
+
+        <button id="svc-exportar-excel" type="button" wire:click="exportarExcel" wire:loading.attr="disabled"
+            wire:target="exportarExcel" class="px-4 py-2 rounded-xl text-xs font-semibold
+                       bg-emerald-500/10 border border-emerald-500/30
+                       text-emerald-400 hover:bg-emerald-500/20
+                       transition flex items-center gap-2
+                       disabled:opacity-50 disabled:cursor-not-allowed">
+
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6m3 6v-8m3 8v-4M7 21h10a2 2 0
+                           002-2V9l-6-6H7a2 2 0 00-2 2v14a2 2 0 002 2z">
+                </path>
+
+            </svg>
+
+            <span wire:loading.remove wire:target="exportarExcel">
+                Exportar Excel
+            </span>
+
+            <span wire:loading wire:target="exportarExcel">
+                Generando Excel...
+            </span>
+
+        </button>
+
+    </div>
+
+    @endcan
 
     {{-- Advertencia de facturación --}}
     @if ($informe['facturacion_incompleta'])
