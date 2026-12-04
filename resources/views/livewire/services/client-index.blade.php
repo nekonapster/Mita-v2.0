@@ -97,11 +97,11 @@
                 @if(auth()->user()?->isAdmin() || auth()->user()?->hasRole('planner'))
                 <div class="flex items-center gap-2 text-xs shrink-0">
                     <button wire:click="abrirModalInstalacion({{ $cli->id }})"
-                        class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition font-medium">
+                        class="mita-btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition font-medium">
                         + Añadir Instalación
                     </button>
                     <button wire:click="abrirModalCliente({{ $cli->id }})"
-                        class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">
+                        class="mita-btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">
                         Editar
                     </button>
                     <button wire:click="confirmarEliminarCliente({{ $cli->id }})"
@@ -332,7 +332,7 @@
                     Cancelar
                 </button>
                 <button type="button" wire:click="eliminarCliente"
-                    class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold shadow-lg shadow-rose-900/30 transition">
+                    class="mita-btn-action mita-btn-danger px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold shadow-lg shadow-rose-900/30 transition">
                     {{ $clienteTieneRegistros ? 'Desactivar Cliente' : 'Eliminar Cliente' }}
                 </button>
             </div>
@@ -380,7 +380,7 @@
                     Cancelar
                 </button>
                 <button type="button" wire:click="eliminarInstalacion"
-                    class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold shadow-lg shadow-rose-900/30 transition">
+                    class="mita-btn-action mita-btn-danger px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold shadow-lg shadow-rose-900/30 transition">
                     {{ $instalacionTieneRegistros ? 'Desactivar Instalación' : 'Eliminar Registro' }}
                 </button>
             </div>

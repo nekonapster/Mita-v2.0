@@ -18,63 +18,116 @@
 }
 
 /* ========================================================
-   MODO CLARO (LIGHT THEME)
+   MODO CLARO — PALETA NORD
    ======================================================== */
+
 html.light {
     color-scheme: light;
+
+    /* Superficies */
+    --mita-bg: #d8dee9;
+    --mita-surface: #eceff4;
+    --mita-surface-secondary: #e5e9f0;
+    --mita-hover: #cdd5e2;
+
+    /* Bordes */
+    --mita-border: #b9c3d2;
+    --mita-border-input: #aab6c8;
+
+    /* Textos */
+    --mita-text: #2e3440;
+    --mita-text-secondary: #3b4252;
+    --mita-text-muted: #4c566a;
+    --mita-text-subtle: #586579;
+
+    /* Acentos */
+    --mita-accent: #5e81ac;
+    --mita-accent-text: #395c87;
+    --mita-focus: #5e81ac;
+
+    /* Cabecera */
+    --mita-header: rgba(229, 233, 240, 0.95);
+
+    /* Dashboard */
+    --mita-hero-start: #eceff4;
+    --mita-hero-middle: #e5e9f0;
+    --mita-hero-end: #c8d6e5;
+
+    /* Modales */
+    --mita-backdrop: rgba(46, 52, 64, 0.45);
 }
+
+/* Fondo general */
 
 html.light,
 html.light body {
-    background-color: #f8fafc !important;
-    /* slate-50 */
-    color: #0f172a !important;
-    /* slate-900 */
+    background-color: var(--mita-bg) !important;
+    color: var(--mita-text) !important;
 }
 
 /* Barra lateral / Sidebar */
+
 html.light aside {
-    background-color: #ffffff !important;
-    border-color: #e2e8f0 !important;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    background-color: var(--mita-surface) !important;
+    border-color: var(--mita-border) !important;
+    box-shadow: 0 4px 6px -1px rgba(46, 52, 64, 0.05);
 }
 
 html.light aside .border-b,
 html.light aside .border-t,
 html.light aside .border-slate-800 {
-    border-color: #e2e8f0 !important;
+    border-color: var(--mita-border) !important;
 }
 
 html.light aside nav a {
-    color: #475569 !important;
+    color: var(--mita-text-muted) !important;
 }
 
 html.light aside nav a:hover {
-    background-color: #f1f5f9 !important;
-    color: #0f172a !important;
+    background-color: var(--mita-hover) !important;
+    color: var(--mita-text) !important;
+}
+
+/* Enlace activo del menú */
+
+html.light aside nav a.border-indigo-500\/20 {
+    background-color: rgba(94, 129, 172, 0.15) !important;
+    border-color: var(--mita-accent) !important;
+    color: var(--mita-accent-text) !important;
 }
 
 /* Header superior / Topbar */
+
 html.light header {
-    background-color: rgba(255, 255, 255, 0.9) !important;
-    border-color: #e2e8f0 !important;
+    background-color: var(--mita-header) !important;
+    border-color: var(--mita-border) !important;
 }
 
 /* Contenedores, tarjetas y tablas */
+
 html.light .bg-slate-900,
 html.light .bg-slate-900\/80,
 html.light .bg-slate-900\/95,
 html.light .bg-slate-900\/70,
 html.light .bg-slate-900\/60 {
-    background-color: #ffffff !important;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+    background-color: var(--mita-surface) !important;
+    box-shadow:
+        0 1px 3px 0 rgba(46, 52, 64, 0.05),
+        0 1px 2px -1px rgba(46, 52, 64, 0.05);
 }
 
 html.light .bg-slate-950,
+html.light .bg-slate-950\/95,
+html.light .bg-slate-950\/90,
+html.light .bg-slate-950\/80,
 html.light .bg-slate-950\/70,
 html.light .bg-slate-950\/60,
-html.light .bg-slate-950\/80 {
-    background-color: #f8fafc !important;
+html.light .bg-slate-950\/50,
+html.light .bg-slate-950\/40,
+html.light .bg-slate-950\/30,
+html.light .bg-slate-950\/20,
+html.light .bg-slate-950\/10 {
+    background-color: var(--mita-bg) !important;
 }
 
 html.light .bg-slate-800,
@@ -83,57 +136,79 @@ html.light .bg-slate-800\/60,
 html.light .bg-slate-800\/50,
 html.light .bg-slate-800\/40,
 html.light .bg-slate-800\/30 {
-    background-color: #f1f5f9 !important;
+    background-color: var(--mita-surface-secondary) !important;
 }
 
 /* Bordes y líneas divisoras */
+
 html.light .border-slate-800,
 html.light .border-slate-800\/80,
 html.light .border-slate-800\/60,
 html.light .border-slate-700,
 html.light .border-slate-600 {
-    border-color: #e2e8f0 !important;
+    border-color: var(--mita-border) !important;
 }
 
 html.light .divide-slate-800,
 html.light .divide-slate-800\/60,
 html.light .divide-slate-700 {
-    border-color: #e2e8f0 !important;
+    --tw-divide-color: var(--mita-border);
+    border-color: var(--mita-border) !important;
+}
+
+html.light :is(.divide-slate-800,
+    .divide-slate-800\/60,
+    .divide-slate-700)> :not(:last-child) {
+    border-color: var(--mita-border) !important;
 }
 
 /* Tipografía de alto contraste */
+
 html.light .text-white {
-    color: #0f172a !important;
+    color: var(--mita-text) !important;
 }
 
 html.light .text-slate-100,
 html.light .text-slate-200 {
-    color: #1e293b !important;
+    color: var(--mita-text-secondary) !important;
 }
 
-html.light .text-slate-300 {
-    color: #334155 !important;
-}
-
+html.light .text-slate-300,
 html.light .text-slate-400 {
-    color: #64748b !important;
+    color: var(--mita-text-muted) !important;
 }
 
 html.light .text-slate-500 {
-    color: #94a3b8 !important;
+    color: var(--mita-text-subtle) !important;
+}
+
+/* Textos blancos sobre botones de color */
+
+html.light :is(button, a).text-white:is(.bg-indigo-500,
+    .bg-indigo-600,
+    .bg-blue-500,
+    .bg-blue-600,
+    .bg-emerald-600,
+    .bg-green-600,
+    .bg-red-600,
+    .bg-rose-600,
+    .bg-sky-600) {
+    color: #ffffff !important;
 }
 
 /* Tablas */
+
 html.light table thead {
-    background-color: #f8fafc !important;
-    border-color: #e2e8f0 !important;
+    background-color: var(--mita-surface-secondary) !important;
+    border-color: var(--mita-border) !important;
 }
 
 html.light table tbody tr:hover {
-    background-color: #f1f5f9 !important;
+    background-color: var(--mita-hover) !important;
 }
 
 /* Formularios: inputs, selects, textareas */
+
 html.light input[type="text"],
 html.light input[type="email"],
 html.light input[type="password"],
@@ -143,85 +218,458 @@ html.light input[type="datetime-local"],
 html.light input[type="number"],
 html.light select,
 html.light textarea {
-    background-color: #ffffff !important;
-    border-color: #cbd5e1 !important;
-    color: #0f172a !important;
+    background-color: var(--mita-surface) !important;
+    border-color: var(--mita-border-input) !important;
+    color: var(--mita-text) !important;
 }
 
 html.light input::placeholder,
 html.light textarea::placeholder {
-    color: #94a3b8 !important;
+    color: var(--mita-text-subtle) !important;
 }
 
 html.light input:focus,
 html.light select:focus,
 html.light textarea:focus {
-    background-color: #ffffff !important;
-    border-color: #0284c7 !important;
-    box-shadow: 0 0 0 1px #0284c7 !important;
+    background-color: var(--mita-surface) !important;
+    border-color: var(--mita-focus) !important;
+    box-shadow: 0 0 0 1px var(--mita-focus) !important;
 }
 
 /* Modales y backdrops */
+
 html.light .fixed.inset-0.bg-slate-950\/80 {
-    background-color: rgba(15, 23, 42, 0.45) !important;
+    background-color: var(--mita-backdrop) !important;
     backdrop-filter: blur(4px) !important;
 }
 
-/* Panel de bienvenida: conservar contraste en ambos temas */
-html.light .dashboard-hero h1 {
-    color: #ffffff !important;
-}
+/* Dashboard: panel de bienvenida */
 
-html.light .dashboard-hero p {
-    color: #cbd5e1 !important;
-}
-
-html.light .dashboard-hero>div>div span.text-slate-400 {
-    color: #94a3b8 !important;
-}
-
-/* Dashboard: panel de bienvenida en tema claro */
 html.light .dashboard-hero {
     background: linear-gradient(120deg,
-            #ffffff,
-            #f1f5f9,
-            #e0f2fe) !important;
+            var(--mita-hero-start),
+            var(--mita-hero-middle),
+            var(--mita-hero-end)) !important;
 
-    border-color: #cbd5e1 !important;
+    border-color: var(--mita-border) !important;
 }
 
-/* Título */
 html.light .dashboard-hero h1 {
-    color: #0f172a !important;
+    color: var(--mita-text) !important;
 }
 
-/* Descripción */
 html.light .dashboard-hero p {
-    color: #475569 !important;
+    color: var(--mita-text-muted) !important;
 }
 
-/* Zona horaria */
 html.light .dashboard-hero span.text-slate-400 {
-    color: #64748b !important;
+    color: var(--mita-text-muted) !important;
 }
 
 /* ========================================================
    LEGIBILIDAD GLOBAL DE TABLAS Y LISTADOS DENSOS
    ======================================================== */
+
 main table thead th {
     font-size: 0.875rem;
-    /* 14px */
     line-height: 1.25rem;
     letter-spacing: 0.01em;
 }
 
 main table tbody td {
     font-size: 0.9375rem;
-    /* 15px */
     line-height: 1.375rem;
 }
 
 main table tbody td :is(p, span, small) {
     font-size: inherit;
     line-height: inherit;
+}
+
+/* ========================================================
+   MODO CLARO — CONTRASTE Y ACABADO VISUAL
+   ======================================================== */
+
+/* Sombras suaves en el panel de bienvenida */
+html.light .dashboard-hero {
+    box-shadow: 0 2px 6px rgba(46, 52, 64, 0.08) !important;
+}
+
+/* Botones del panel de bienvenida */
+html.light .dashboard-hero a.text-white {
+    color: #eceff4 !important;
+    box-shadow: none !important;
+    font-weight: 600;
+}
+
+/* Botón Abrir Cuadrante */
+html.light .dashboard-hero a.bg-cyan-600 {
+    background-color: #395c87 !important;
+}
+
+html.light .dashboard-hero a.bg-cyan-600:hover {
+    background-color: #2e4a6d !important;
+}
+
+/* Botón Validar Horas */
+html.light .dashboard-hero a.bg-indigo-600 {
+    background-color: #5145a6 !important;
+}
+
+html.light .dashboard-hero a.bg-indigo-600:hover {
+    background-color: #43388c !important;
+}
+
+/* Botón Mis Turnos */
+html.light .dashboard-hero a:is(.bg-sky-600,
+    .bg-blue-600) {
+    background-color: #29658a !important;
+}
+
+/* Enlaces y textos informativos */
+html.light :is(.text-cyan-300,
+    .text-cyan-400,
+    .text-cyan-500) {
+    color: #395c87 !important;
+}
+
+/* Éxito */
+html.light :is(.text-emerald-300,
+    .text-emerald-400,
+    .text-emerald-500,
+    .text-green-400,
+    .text-green-500) {
+    color: #267052 !important;
+}
+
+/* Advertencias */
+html.light :is(.text-amber-300,
+    .text-amber-400,
+    .text-amber-500,
+    .text-yellow-400,
+    .text-yellow-500) {
+    color: #93600e !important;
+}
+
+/* Errores e incidencias */
+html.light :is(.text-rose-300,
+    .text-rose-400,
+    .text-rose-500,
+    .text-red-400,
+    .text-red-500) {
+    color: #b42342 !important;
+}
+
+/* Conflictos */
+html.light :is(.text-purple-400,
+    .text-purple-500,
+    .text-violet-400,
+    .text-violet-500) {
+    color: #7045a0 !important;
+}
+
+/* ========================================================
+   BOTONES PRIMARIOS UNIFICADOS — TEMA CLARO
+   ======================================================== */
+/* ========================================================
+   BOTONES PRIMARIOS UNIFICADOS — TEMA CLARO
+   ======================================================== */
+
+html.light :is(a, button):is(.bg-cyan-500,
+    .bg-cyan-600,
+    .bg-cyan-700,
+    .bg-indigo-500,
+    .bg-indigo-600,
+    .bg-indigo-700,
+    .bg-violet-500,
+    .bg-violet-600,
+    .bg-purple-600,
+    .bg-blue-500,
+    .bg-blue-600,
+    .bg-blue-700,
+    .bg-sky-500,
+    .bg-sky-600,
+    .bg-teal-600,
+    .bg-emerald-500,
+    .bg-emerald-600,
+    .bg-emerald-700,
+    .bg-green-500,
+    .bg-green-600) {
+    background-color: #395c87 !important;
+    border-color: #395c87 !important;
+    color: #eceff4 !important;
+    box-shadow: none !important;
+    font-weight: 600;
+}
+
+html.light :is(a, button):is(.bg-cyan-500,
+    .bg-cyan-600,
+    .bg-cyan-700,
+    .bg-indigo-500,
+    .bg-indigo-600,
+    .bg-indigo-700,
+    .bg-violet-500,
+    .bg-violet-600,
+    .bg-purple-600,
+    .bg-blue-500,
+    .bg-blue-600,
+    .bg-blue-700,
+    .bg-sky-500,
+    .bg-sky-600,
+    .bg-teal-600,
+    .bg-emerald-500,
+    .bg-emerald-600,
+    .bg-emerald-700,
+    .bg-green-500,
+    .bg-green-600):hover:not(:disabled) {
+    background-color: #2e4a6d !important;
+    border-color: #2e4a6d !important;
+    color: #eceff4 !important;
+}
+
+/* Unificar también los botones del dashboard */
+
+html.light .dashboard-hero a.text-white {
+    background-color: #395c87 !important;
+    border-color: #395c87 !important;
+    color: #eceff4 !important;
+    box-shadow: none !important;
+}
+
+html.light .dashboard-hero a.text-white:hover {
+    background-color: #2e4a6d !important;
+}
+
+/* ========================================================
+   BOTONES SEMÁNTICOS — TEMA CLARO
+   ======================================================== */
+
+html.light {
+    /* Acciones principales */
+    --mita-btn-primary: #395c87;
+    --mita-btn-primary-hover: #2e4a6d;
+
+    /* Exportación CSV */
+    --mita-btn-csv: #b5d8e8;
+    --mita-btn-csv-hover: #97c5da;
+    --mita-btn-csv-text: #244b60;
+
+    /* Exportación PDF */
+    --mita-btn-pdf: #803449;
+    --mita-btn-pdf-hover: #68283a;
+
+    /* Exportación Excel */
+    --mita-btn-excel: #267052;
+    --mita-btn-excel-hover: #1d5941;
+}
+
+/* Apariencia común */
+
+html.light :is(a, button):is(.mita-btn-primary,
+    .mita-btn-csv,
+    .mita-btn-pdf,
+    .mita-btn-excel) {
+    background-color: var(--mita-button-bg) !important;
+    border-color: var(--mita-button-bg) !important;
+    color: var(--mita-button-text) !important;
+    box-shadow: none !important;
+    font-weight: 600;
+}
+
+/* Estado hover */
+
+html.light :is(a, button):is(.mita-btn-primary,
+    .mita-btn-csv,
+    .mita-btn-pdf,
+    .mita-btn-excel):hover:not(:disabled) {
+    background-color: var(--mita-button-hover) !important;
+    border-color: var(--mita-button-hover) !important;
+}
+
+/* Acción principal */
+
+html.light .mita-btn-primary {
+    --mita-button-bg: var(--mita-btn-primary);
+    --mita-button-hover: var(--mita-btn-primary-hover);
+    --mita-button-text: #eceff4;
+}
+
+/* CSV */
+
+html.light .mita-btn-csv {
+    --mita-button-bg: var(--mita-btn-csv);
+    --mita-button-hover: var(--mita-btn-csv-hover);
+    --mita-button-text: var(--mita-btn-csv-text);
+}
+
+/* PDF */
+
+html.light .mita-btn-pdf {
+    --mita-button-bg: var(--mita-btn-pdf);
+    --mita-button-hover: var(--mita-btn-pdf-hover);
+    --mita-button-text: #eceff4;
+}
+
+/* Excel */
+
+html.light .mita-btn-excel {
+    --mita-button-bg: var(--mita-btn-excel);
+    --mita-button-hover: var(--mita-btn-excel-hover);
+    --mita-button-text: #eceff4;
+}
+
+/* ========================================================
+   ALERTA DE CONFLICTOS — TEMA CLARO
+   ======================================================== */
+
+html.light .bg-rose-950\/30 {
+    background-color: #f5e1e4 !important;
+    border-color: #d6a0a9 !important;
+    box-shadow: none !important;
+}
+
+html.light .bg-rose-950\/30 :is(.text-rose-300,
+    .text-rose-400) {
+    color: #963b4b !important;
+}
+
+html.light .bg-rose-950\/30 .bg-rose-500\/20 {
+    background-color: #eccbd2 !important;
+}
+
+html.light .bg-rose-950\/30 .border-rose-500\/30 {
+    border-color: #d6a0a9 !important;
+}
+
+html.light .bg-rose-950\/30 a:hover {
+    color: #702c39 !important;
+}
+
+/* ========================================================
+   PÍLDORAS DE ESTADO — TEMA CLARO
+   ======================================================== */
+
+html.light .mita-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* Estado positivo */
+html.light .mita-badge-success {
+    background-color: #d2e8de !important;
+    border-color: #95c6b0 !important;
+    color: #266447 !important;
+}
+
+/* Estado pendiente */
+html.light .mita-badge-warning {
+    background-color: #f2e5cc !important;
+    border-color: #d5ba89 !important;
+    color: #80591f !important;
+}
+
+/* Estado negativo */
+html.light .mita-badge-danger {
+    background-color: #f1dce0 !important;
+    border-color: #d6a0a9 !important;
+    color: #963b4b !important;
+}
+
+/* Estado informativo */
+html.light .mita-badge-info {
+    background-color: #dbe5f0 !important;
+    border-color: #aabed5 !important;
+    color: #395c87 !important;
+}
+
+/* Estado neutro */
+html.light .mita-badge-neutral {
+    background-color: #e5e9f0 !important;
+    border-color: #b9c3d2 !important;
+    color: #4c566a !important;
+}
+
+
+/* ========================================================
+   BOTONES DE ACCIÓN EN TABLAS — TEMA CLARO
+   ======================================================== */
+/* ========================================================
+   BOTONES DE ACCIÓN EN TABLAS — TEMA CLARO
+   ======================================================== */
+
+html.light :is(a, button).mita-btn-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    font-size: 13px !important;
+    line-height: 18px !important;
+    font-weight: 500;
+
+    padding: 3px 8px;
+    border-radius: 4px;
+
+    background-color: #d5e7ef !important;
+    border: 1px solid #9bbdce !important;
+    color: #395c87 !important;
+    box-shadow: none !important;
+
+    white-space: nowrap;
+    transition: background-color 150ms;
+}
+
+html.light :is(a, button).mita-btn-action:hover:not(:disabled) {
+    background-color: #bed9e6 !important;
+}
+
+/* Acción destructiva */
+
+html.light :is(a, button).mita-btn-action.mita-btn-danger {
+    background-color: #f1dce0 !important;
+    border-color: #d6a0a9 !important;
+    color: #963b4b !important;
+}
+
+html.light :is(a, button).mita-btn-action.mita-btn-danger:hover:not(:disabled) {
+    background-color: #e8c5cd !important;
+}
+
+/* Acción positiva */
+
+html.light :is(a, button).mita-btn-action.mita-btn-success {
+    background-color: #d2e8de !important;
+    border-color: #95c6b0 !important;
+    color: #266447 !important;
+}
+
+html.light :is(a, button).mita-btn-action.mita-btn-success:hover:not(:disabled) {
+    background-color: #bdddcf !important;
+}
+
+/* Acción de advertencia */
+
+html.light :is(a, button).mita-btn-action.mita-btn-warning {
+    background-color: #f2e5cc !important;
+    border-color: #d5ba89 !important;
+    color: #80591f !important;
+}
+
+html.light :is(a, button).mita-btn-action.mita-btn-warning:hover:not(:disabled) {
+    background-color: #e8d5b0 !important;
+}
+
+/* Iconos */
+
+html.light .mita-btn-action svg {
+    width: 15px;
+    height: 15px;
+    color: inherit !important;
 }

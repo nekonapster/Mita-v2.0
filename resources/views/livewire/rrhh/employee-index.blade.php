@@ -156,15 +156,15 @@
                         </td>
                         <td class="px-5 py-3.5 text-right space-x-1 whitespace-nowrap">
                             <a href="{{ route('rrhh.empleados.show', $emp->id) }}"
-                                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 font-medium transition inline-block text-[11px]">
+                                class="mita-btn-action px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 font-medium transition inline-block text-[11px]">
                                 Ver Ficha
                             </a>
                             <button wire:click="abrirModalEditar({{ $emp->id }})"
-                                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition text-[11px]">
+                                class="mita-btn-action px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition text-[11px]">
                                 Editar
                             </button>
                             <button wire:click="confirmarEliminar({{ $emp->id }})"
-                                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/40 text-rose-400 font-medium transition text-[11px]">
+                                class="mita-btn-action mita-btn-danger px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/40 text-rose-400 font-medium transition text-[11px]">
                                 Eliminar
                             </button>
                         </td>
