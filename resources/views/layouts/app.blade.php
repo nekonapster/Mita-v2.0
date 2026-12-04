@@ -257,7 +257,7 @@
                     @hasanyrole(['admin', 'accountant'])
 
                     <a href="{{ route('economia.informes') }}"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.informes*') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.informes') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
 
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -295,16 +295,13 @@
                     </a>
 
                     @can('consultarInformesSVC')
+
                     <a href="{{ route('economia.informes-svc') }}"
-                        @class([ 'flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition'
-                        , 'bg-indigo-600/20 text-indigo-300'=> request()->routeIs('economia.informes-svc'),
-                        'text-slate-400 hover:bg-slate-800 hover:text-white' =>
-                        !request()->routeIs('economia.informes-svc'),
-                        ])>
+                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.informes-svc') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
 
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M9 17v-2m3 2v-4m3 4v-6M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6">
                             </path>
 
@@ -313,6 +310,7 @@
                         <span>Informes de SVC</span>
 
                     </a>
+
                     @endcan
 
                     @hasanyrole(['admin', 'accountant'])

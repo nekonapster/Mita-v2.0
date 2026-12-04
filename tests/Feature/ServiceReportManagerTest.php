@@ -1997,4 +1997,47 @@ class ServiceReportManagerTest extends TestCase
         }
     }
 }
+
+public function test_el_menu_economico_selecciona_exclusivamente_la_ruta_activa(): void
+{
+    $usuario = $this->crearUsuarioConRol(Role::ADMIN);
+
+    $rutas = [
+        'economia.informes',
+        'economia.informes-svc',
+    ];
+
+    foreach ($rutas as $rutaActiva) {
+        $respuesta = $this->actingAs($usuario)
+            ->get(route($rutaActiva))
+            ->assertOk();
+
+        $documento = new \DOMDocument();
+
+        @$documento->loadHTML($respuesta->getContent());
+
+        $xpath = new \DOMXPath($documento);
+
+        foreach ($rutas as $rutaMenu) {
+            $enlaces = $xpath->query(
+                '//a[@href="' . route($rutaMenu) . '"]'
+            );
+
+            $this->assertGreaterThan(0, $enlaces->length);
+
+            $clases = $enlaces->item(0)->getAttribute('class');
+
+            $seleccionado = str_contains(
+                $clases,
+                'border-indigo-500/20'
+            );
+
+            $this->assertSame(
+                $rutaActiva === $rutaMenu,
+                $seleccionado,
+                "Selección incorrecta de {$rutaMenu} en {$rutaActiva}"
+            );
+        }
+    }
+}
 }
