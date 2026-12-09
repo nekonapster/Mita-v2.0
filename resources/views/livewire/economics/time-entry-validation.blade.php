@@ -13,6 +13,80 @@
         </div>
     </div>
 
+    @hasanyrole(['superadmin', 'admin', 'rrhh'])
+    <section class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-sm font-bold text-white">Fichajes de MiTaClock</h2>
+            <button type="button" wire:click="importarFichajes" wire:loading.attr="disabled"
+                class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
+                <span wire:loading.remove wire:target="importarFichajes">Importar fichajes</span>
+                <span wire:loading wire:target="importarFichajes">Importando…</span>
+            </button>
+        </div>
+
+        @foreach(['importacion', 'fichajes'] as $campo)
+        @error($campo)
+        <p class="text-xs text-red-400" role="alert">{{ $message }}</p>
+        @enderror
+        @endforeach
+
+        @forelse($sesionesMiTaClock as $sesion)
+        @php
+            $marca = $sesion['inicio'];
+            $datos = $marca->payload;
+            $inicioLocal = Carbon\CarbonImmutable::parse($marca->occurred_at, 'UTC')->tz('Europe/Madrid');
+            $opciones = ($opcionesMiTaClock->get($sesion['referencia']) ?? collect())
+                ->filter(fn ($asignacion) => $asignacion->turno->fecha->toDateString() === $inicioLocal->toDateString()
+                    || $asignacion->turno->hora_fin->copy()->tz('Europe/Madrid')->toDateString() === $inicioLocal->toDateString());
+            $etiqueta = $sesion['requiere_revision'] ? 'Requiere revisión'
+                : ($sesion['asignacion'] ? 'Turno pendiente de revisar' : 'Sin turno asociado');
+        @endphp
+        <article class="rounded-xl border border-slate-700 p-3 space-y-2" wire:key="clock-{{ $marca->id }}">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <strong class="text-sm text-white">{{ $datos['employee_name'] ?? 'Empleado de MiTaClock' }}</strong>
+                <span class="text-xs text-amber-400">{{ $etiqueta }}</span>
+                <span class="text-xs text-slate-400">{{ $inicioLocal->format('d/m/Y H:i') }}
+                    @if($sesion['fin'])
+                    · salida {{ Carbon\CarbonImmutable::parse($sesion['fin']->occurred_at, 'UTC')->tz('Europe/Madrid')->format('d/m/Y H:i') }}
+                    @endif
+                    · {{ $sesion['eventos']->count() }} fichaje(s)
+                </span>
+            </div>
+            @if(!$sesion['completa'] && !$sesion['requiere_revision'])
+            <p class="text-xs text-slate-400">Jornada incompleta. Revisá las marcas de entrada y salida en MiTaClock.</p>
+            @elseif($sesion['completa'] && !$sesion['requiere_revision'])
+                @if($sesion['asignacion'])
+                <p class="text-xs text-slate-400">El turno ya está identificado. Revisá en la tabla si su parte fue editado o validado.</p>
+                @elseif($opciones->isNotEmpty())
+                <form wire:submit="vincularFichajes('{{ $marca->id }}')" class="flex flex-wrap items-end gap-2">
+                    <label class="text-xs text-slate-400">
+                        Asignación de MiTa
+                        <select wire:model="asignacionesRevision.{{ $marca->id }}" required
+                            class="ml-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-white">
+                            <option value="">Elegí una asignación</option>
+                            @foreach($opciones as $asignacion)
+                            <option value="{{ $asignacion->id }}">
+                                {{ $asignacion->turno->fecha->format('d/m/Y') }} · {{ $asignacion->turno->hora_inicio->copy()->tz('Europe/Madrid')->format('H:i') }} · {{ $asignacion->turno->instalacion->nombre }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button type="submit" class="rounded-xl bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Vincular al turno</button>
+                </form>
+                @else
+                <p class="text-xs text-slate-400">Comprobá la referencia de empleado y, si corresponde, publicá una asignación para vincular la jornada.</p>
+                @endif
+            @endif
+            @error('asignacionesRevision.'.$marca->id)
+            <p class="text-xs text-red-400" role="alert">{{ $message }}</p>
+            @enderror
+        </article>
+        @empty
+        <p class="text-xs text-slate-400">No hay jornadas de MiTaClock pendientes de vincular.</p>
+        @endforelse
+    </section>
+    @endhasanyrole
+
     <!-- Filtros -->
     <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
         <div>
@@ -56,7 +130,7 @@
                     <tr>
                         <th class="px-5 py-3.5">Empleado</th>
                         <th class="px-5 py-3.5">Fecha y Turno Previsto</th>
-                        <th class="px-5 py-3.5">Horas Reales e Intervalo</th>
+                        <th class="px-5 py-3.5">Horas Reales (Madrid)</th>
                         <th class="px-5 py-3.5">Descanso</th>
                         <th class="px-5 py-3.5">Computable vs Previsto</th>
                         <th class="px-5 py-3.5">Estado</th>
@@ -82,13 +156,13 @@
                             <span class="font-semibold text-white block">{{ $turno->fecha->format('d/m/Y') }}</span>
                             <span class="text-[11px] text-slate-300">{{ $turno->instalacion->nombre }}</span>
                             <span class="text-[10px] text-slate-400 block font-mono">
-                                Previsto: {{ Carbon\Carbon::parse($turno->hora_inicio)->format('H:i') }}-{{
-                                Carbon\Carbon::parse($turno->hora_fin)->format('H:i') }} ({{ $horasPrevistas }}h)
+                                Previsto: {{ Carbon\Carbon::parse($turno->hora_inicio)->tz('Europe/Madrid')->format('H:i') }}-{{
+                                Carbon\Carbon::parse($turno->hora_fin)->tz('Europe/Madrid')->format('H:i') }} ({{ $horasPrevistas }}h)
                             </span>
                         </td>
                         <td class="px-5 py-3.5 whitespace-nowrap font-mono">
-                            <div>{{ Carbon\Carbon::parse($reg->inicio_real)->format('H:i') }} - {{
-                                Carbon\Carbon::parse($reg->fin_real)->format('H:i') }}</div>
+                            <div>{{ Carbon\Carbon::parse($reg->inicio_real)->tz('Europe/Madrid')->format('H:i') }} - {{
+                                Carbon\Carbon::parse($reg->fin_real)->tz('Europe/Madrid')->format('H:i') }}</div>
                             @if($reg->observaciones)
                             <span class="text-[10px] text-slate-400 font-sans block max-w-xs truncate">
                                 "{{ $reg->observaciones }}"

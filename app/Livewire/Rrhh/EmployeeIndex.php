@@ -25,6 +25,7 @@ class EmployeeIndex extends Component
     public string $dni_nie = '';
     public string $email = '';
     public string $telefono = '';
+    public string $mitaclock_ref = '';
     public ?int $categoria_id = null;
     // Categorías que el empleado está habilitado para desempeñar.
     public array $categoriasHabilitadas = [];
@@ -44,6 +45,7 @@ class EmployeeIndex extends Component
             ],
             'email' => 'nullable|email|max:150',
             'telefono' => 'nullable|string|max:30',
+            'mitaclock_ref' => ['nullable', 'string', 'max:100', Rule::unique('empleados', 'mitaclock_ref')->ignore($this->empleadoId)],
             'categoria_id' => 'required|exists:categorias,id',
             'categoriasHabilitadas' => 'array',
             'categoriasHabilitadas.*' => 'integer|distinct|exists:categorias,id',
@@ -59,7 +61,7 @@ class EmployeeIndex extends Component
 
     public function abrirModalCrear(): void
     {
-        $this->reset(['empleadoId', 'nombre', 'apellidos', 'dni_nie', 'email', 'telefono', 'categoria_id', 'observaciones']);
+        $this->reset(['empleadoId', 'nombre', 'apellidos', 'dni_nie', 'email', 'telefono', 'mitaclock_ref', 'categoria_id', 'observaciones']);
         $this->activo = true;
         $this->categoriasHabilitadas = [];
         $this->categoria_id = Categoria::first()?->id;
@@ -75,6 +77,7 @@ class EmployeeIndex extends Component
         $this->dni_nie = $empleado->dni_nie ?? '';
         $this->email = $empleado->email ?? '';
         $this->telefono = $empleado->telefono ?? '';
+        $this->mitaclock_ref = $empleado->mitaclock_ref ?? '';
         $this->categoria_id = $empleado->categoria_id;
         $this->categoriasHabilitadas = $empleado
             ->categoriasHabilitadas()
@@ -94,6 +97,7 @@ class EmployeeIndex extends Component
             Gate::authorize('create', Empleado::class);
         }
 
+        $this->mitaclock_ref = trim($this->mitaclock_ref);
         $this->validate();
 
         $empleado = Empleado::updateOrCreate(
@@ -104,6 +108,7 @@ class EmployeeIndex extends Component
                 'dni_nie' => $this->dni_nie ?: null,
                 'email' => $this->email ?: null,
                 'telefono' => $this->telefono ?: null,
+                'mitaclock_ref' => $this->mitaclock_ref ?: null,
                 'categoria_id' => $this->categoria_id,
                 'activo' => $this->activo,
                 'observaciones' => $this->observaciones ?: null,

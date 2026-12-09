@@ -60,7 +60,7 @@ class CierreEconomicoTest extends TestCase
 
         // Segundo cierre del mismo proyecto y mes: prohibido.
         try {
-            CierreEconomico::create($datos);
+            \Illuminate\Support\Facades\DB::transaction(fn () => CierreEconomico::create($datos));
 
             $this->fail('Se permitió duplicar un cierre económico.');
         } catch (QueryException $e) {
@@ -774,13 +774,13 @@ class CierreEconomicoTest extends TestCase
         $bloqueado = false;
 
         try {
-            \Illuminate\Support\Facades\DB::table('cierre_economicos')
+            \Illuminate\Support\Facades\DB::transaction(fn () => \Illuminate\Support\Facades\DB::table('cierre_economicos')
                 ->where('id', $cierre->id)
                 ->update([
                     'datos_consolidados' => json_encode([
                         'coste_personal_real' => 9999,
                     ]),
-                ]);
+                ]));
         } catch (\Illuminate\Database\QueryException $e) {
             $bloqueado = true;
         }
@@ -825,9 +825,9 @@ class CierreEconomicoTest extends TestCase
         $bloqueado = false;
 
         try {
-            \Illuminate\Support\Facades\DB::table('cierre_economicos')
+            \Illuminate\Support\Facades\DB::transaction(fn () => \Illuminate\Support\Facades\DB::table('cierre_economicos')
                 ->where('id', $cierre->id)
-                ->delete();
+                ->delete());
         } catch (\Illuminate\Database\QueryException $e) {
             $bloqueado = true;
         }

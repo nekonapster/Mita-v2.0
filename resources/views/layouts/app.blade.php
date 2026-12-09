@@ -117,17 +117,6 @@
                             </path>
                         </svg>
                         <span>Empleados y Fichas</span>
-
-                        @can('consultarJornadas')
-                        <a href="{{ route('rrhh.jornadas') }}"
-                            class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('rrhh.jornadas') ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold' : '' }}">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a4 4 0 00-4-4H9a2 2 0 00-2 2v2z" />
-                            </svg>
-                            <span>Cómputo de Jornadas</span>
-                        </a>
-                        @endcan
                     </a>
                     <a href="{{ route('rrhh.ausencias') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('rrhh.ausencias*') ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold' : '' }}">
@@ -158,6 +147,17 @@
                         <span>Control de Horas</span>
                     </a>
                     @endhasanyrole
+
+                    @can('consultarJornadas')
+                    <a href="{{ route('rrhh.jornadas') }}"
+                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('rrhh.jornadas') ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold' : '' }}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a4 4 0 00-4-4H9a2 2 0 00-2 2v2z" />
+                        </svg>
+                        <span>Cómputo de Jornadas</span>
+                    </a>
+                    @endcan
 
                 </div>
             </div>
@@ -294,6 +294,22 @@
                         <span>Tarifas de Facturación</span>
                     </a>
 
+                    @hasanyrole(['admin', 'accountant'])
+
+                    <a href="{{ route('economia.movimientos') }}"
+                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.movimientos*') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
+
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z">
+                            </path>
+                        </svg>
+
+                        <span>Ingresos y Gastos</span>
+                    </a>
+
+                    @endhasanyrole
+
                     @can('consultarInformesSVC')
 
                     <a href="{{ route('economia.informes-svc') }}"
@@ -312,22 +328,6 @@
                     </a>
 
                     @endcan
-
-                    @hasanyrole(['admin', 'accountant'])
-
-                    <a href="{{ route('economia.movimientos') }}"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('economia.movimientos*') ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold' : '' }}">
-
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z">
-                            </path>
-                        </svg>
-
-                        <span>Ingresos y Gastos</span>
-                    </a>
-
-                    @endhasanyrole
 
                 </div>
             </div>

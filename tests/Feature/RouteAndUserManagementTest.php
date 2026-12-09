@@ -1650,7 +1650,7 @@ class RouteAndUserManagementTest extends TestCase
         $otroUsuario = User::factory()->create();
 
         try {
-            $otroUsuario->roles()->attach($rolSuperadmin->id);
+            \Illuminate\Support\Facades\DB::transaction(fn () => $otroUsuario->roles()->attach($rolSuperadmin->id));
         } catch (\Illuminate\Database\QueryException $e) {
             // La base de datos ha rechazado la segunda asignación.
         }

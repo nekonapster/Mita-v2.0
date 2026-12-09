@@ -266,6 +266,13 @@
                     @enderror
                 </div>
 
+                <label class="block text-slate-300 font-medium">
+                    Referencia en MiTaClock
+                    <input type="text" wire:model="mitaclock_ref" maxlength="100"
+                        class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    @error('mitaclock_ref') <span class="text-rose-400 text-xs">{{ $message }}</span> @enderror
+                </label>
+
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-slate-300 font-medium mb-1">Correo Electrónico</label>

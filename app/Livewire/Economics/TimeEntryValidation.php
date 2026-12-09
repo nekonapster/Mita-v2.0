@@ -2,7 +2,12 @@
 
 namespace App\Livewire\Economics;
 
+use App\Models\Asignacion;
 use App\Models\RegistroHora;
+use App\Models\Turno;
+use App\Services\MitaClockInbox;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Carbon\Carbon;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -14,6 +19,8 @@ class TimeEntryValidation extends Component
     public string $estadoFiltro = 'pendiente_revision'; // pendiente_revision, validado, ''
     public string $fechaDesde = '';
     public string $fechaHasta = '';
+
+    public array $asignacionesRevision = [];
 
     // Edición rápida
     public bool $modalEditOpen = false;
@@ -27,6 +34,36 @@ class TimeEntryValidation extends Component
     {
         $this->fechaDesde = now()->subWeeks(2)->toDateString();
         $this->fechaHasta = now()->toDateString();
+    }
+
+    public function importarFichajes(MitaClockInbox $bandeja): void
+    {
+        abort_unless(auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']), 403);
+        $this->resetErrorBag('importacion');
+
+        try {
+            $resultado = $bandeja->traer();
+        } catch (ConnectionException | RequestException) {
+            $this->addError('importacion', 'No se pudieron consultar todos los fichajes de MiTaClock. Podés volver a intentar.');
+            return;
+        }
+
+        $this->estadoFiltro = RegistroHora::ESTADO_PENDIENTE;
+        $this->resetPage();
+        session()->flash('success', "{$resultado['eventos']} fichaje(s) nuevo(s) guardado(s), {$resultado['partes']} jornada(s) vinculada(s).");
+    }
+
+    public function vincularFichajes(string $evento, MitaClockInbox $bandeja): void
+    {
+        abort_unless(auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']), 403);
+        $this->resetErrorBag();
+        $this->validate(["asignacionesRevision.{$evento}" => 'required|integer|exists:asignaciones,id']);
+        $bandeja->vincular($evento, (int) $this->asignacionesRevision[$evento]);
+        unset($this->asignacionesRevision[$evento]);
+
+        $this->estadoFiltro = RegistroHora::ESTADO_PENDIENTE;
+        $this->resetPage();
+        session()->flash('success', 'Jornada vinculada. El parte quedó pendiente de revisión.');
     }
 
     public function validar(int $id): void
@@ -136,7 +173,19 @@ class TimeEntryValidation extends Component
             })
             ->orderBy('created_at', 'desc');
 
+        $puedeImportar = auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']);
+        $sesionesMiTaClock = $puedeImportar ? app(MitaClockInbox::class)->sesiones() : collect();
+        $asignacionesRevision = $sesionesMiTaClock->isEmpty()
+            ? collect()
+            : Asignacion::with(['empleado', 'turno.instalacion'])
+                ->where('estado', '!=', Asignacion::ESTADO_CANCELADO)
+                ->whereHas('empleado', fn ($query) => $query->whereIn('mitaclock_ref', $sesionesMiTaClock->pluck('referencia')->filter()->unique()))
+                ->whereHas('turno', fn ($query) => $query->where('estado', Turno::ESTADO_PUBLICADO))
+                ->get()->groupBy(fn (Asignacion $asignacion) => $asignacion->empleado->mitaclock_ref);
+
         return view('livewire.economics.time-entry-validation', [
+            'sesionesMiTaClock' => $sesionesMiTaClock,
+            'opcionesMiTaClock' => $asignacionesRevision,
             'registros' => $query->paginate(15),
         ])->layout('layouts.app', ['title' => 'Validación de Horas']);
     }

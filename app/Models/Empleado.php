@@ -25,6 +25,7 @@ class Empleado extends Model
         'categoria_id',
         'activo',
         'observaciones',
+        'mitaclock_ref',
     ];
 
     protected function casts(): array
