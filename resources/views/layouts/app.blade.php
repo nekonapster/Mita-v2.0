@@ -34,6 +34,15 @@
 
 <body class="h-full flex antialiased bg-slate-950 selection:bg-cyan-500 selection:text-white" x-data="{ 
         mobileMenuOpen: false,
+        desktopSidebarOpen: localStorage.getItem('mita_desktop_sidebar') !== 'closed',
+        toggleDesktopSidebar() {
+            this.desktopSidebarOpen = !this.desktopSidebarOpen;
+            localStorage.setItem('mita_desktop_sidebar', this.desktopSidebarOpen ? 'open' : 'closed');
+            this.$nextTick(() => {
+                const control = this.desktopSidebarOpen ? 'hide-desktop-sidebar' : 'show-desktop-sidebar';
+                document.getElementById(control)?.focus();
+            });
+        },
         isDark: localStorage.getItem('mita_theme') !== 'light',
         toggleTheme() {
             this.isDark = !this.isDark;
@@ -55,7 +64,7 @@
         x-transition:leave-end="opacity-0"></div>
 
     <!-- Sidebar Principal -->
-    <aside x-data="{
+    <aside id="main-sidebar" x-data="{
         hasModules: false,
         hasOpenModules: false,
         syncModuleState() {
@@ -70,8 +79,11 @@
             this.syncModuleState();
         }
     }" x-init="$nextTick(() => syncModuleState())"
-        class="fixed inset-y-0 left-0 z-50 w-72 bg-slate-900/95 border-r border-slate-800/80 flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0"
-        :class="mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
+        class="fixed inset-y-0 left-0 z-50 w-72 bg-slate-900/95 border-r border-slate-800/80 flex flex-col lg:transition-[translate,visibility] transition-transform duration-300 ease-in-out motion-reduce:transition-none"
+        :class="[
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full',
+            desktopSidebarOpen ? 'lg:translate-x-0' : 'lg:-translate-x-full lg:invisible'
+        ]">
 
         <!-- Logo y Cabecera de la Marca -->
         <div class="h-16 flex items-center justify-between px-6 border-b border-slate-800">
@@ -90,6 +102,17 @@
                         Integral</span>
                 </div>
             </a>
+            <button type="button" id="hide-desktop-sidebar" x-cloak
+                x-show="desktopSidebarOpen" @click="toggleDesktopSidebar()"
+                aria-controls="main-sidebar" aria-expanded="true"
+                aria-label="Ocultar menú lateral" title="Ocultar menú lateral"
+                class="mita-sidebar-toggle hidden shrink-0 items-center justify-center size-10 self-center rounded-md text-slate-400 transition hover:bg-slate-800 hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-cyan-500 lg:inline-flex">
+                <svg aria-hidden="true" class="size-10" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="M9 5v14m7-5-3-2.5 3-2.5" />
+                </svg>
+            </button>
             <button @click="mobileMenuOpen = false" class="lg:hidden text-slate-400 hover:text-white">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
@@ -494,11 +517,23 @@
     </aside>
 
     <!-- Contenido Principal -->
-    <div class="flex-1 flex flex-col min-w-0 lg:pl-72">
+    <div class="flex-1 flex flex-col min-w-0 lg:pl-72 lg:transition-[padding-left] duration-300 ease-in-out motion-reduce:transition-none"
+        :class="{ 'lg:pl-72': desktopSidebarOpen }">
         <!-- Topbar Superior -->
         <header
             class="h-16 bg-slate-900/60 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8">
             <div class="flex items-center gap-4">
+                <button type="button" id="show-desktop-sidebar" x-cloak
+                    x-show="!desktopSidebarOpen" @click="toggleDesktopSidebar()"
+                    aria-controls="main-sidebar" aria-expanded="false"
+                    aria-label="Mostrar menú lateral" title="Mostrar menú lateral"
+                    class="mita-sidebar-toggle hidden shrink-0 items-center justify-center size-10 self-center rounded-md text-slate-400 transition hover:bg-slate-800 hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-cyan-500 lg:inline-flex">
+                    <svg aria-hidden="true" class="size-10" fill="none" stroke="currentColor"
+                        viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <path d="M9 5v14m4-5 3-2.5-3-2.5" />
+                    </svg>
+                </button>
                 <button @click="mobileMenuOpen = true"
                     class="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -514,7 +549,7 @@
                     </span>
                     <span class="hidden sm:inline text-slate-400">·</span>
                     <span class="hidden sm:inline text-slate-400 font-medium">
-                        {{ now()->isoFormat('D [de] MMMM [de] YYYY') }}
+                        {{ now()->locale('es')->isoFormat('D [de] MMMM [de] YYYY') }}
                     </span>
                 </div>
             </div>
