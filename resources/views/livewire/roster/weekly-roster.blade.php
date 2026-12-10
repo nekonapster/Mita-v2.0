@@ -52,6 +52,16 @@
 
         <!-- Controles de Período y Modo de Vista -->
         <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" wire:click="imprimirCuadrante" wire:loading.attr="disabled"
+                wire:target="imprimirCuadrante"
+                class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 transition hover:bg-slate-800 disabled:opacity-50">
+                <svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+                </svg>
+                <span wire:loading.remove wire:target="imprimirCuadrante">Imprimir cuadrante</span>
+                <span wire:loading wire:target="imprimirCuadrante">Preparando PDF…</span>
+            </button>
             <div class="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1">
                 <button wire:click="$set('viewMode', 'weekly')"
                     class="px-3 py-1.5 rounded-lg font-semibold transition {{ $viewMode === 'weekly' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white' }}">

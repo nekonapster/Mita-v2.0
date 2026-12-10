@@ -11,11 +11,13 @@ use App\Models\Proyecto;
 use App\Models\Turno;
 use App\Services\RosterService;
 use App\Services\ShiftAssignmentValidator;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Livewire\Component;
 use App\Models\Role;
 use App\Services\AutomaticScheduleService;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class WeeklyRoster extends Component
 {
@@ -518,7 +520,72 @@ class WeeklyRoster extends Component
         // Conectar AutomaticScheduleService.
     }
 
-    public function render()
+    public function imprimirCuadrante(): StreamedResponse
+    {
+        abort_unless(auth()->check(), 403);
+
+        [$fechaInicio, $fechaFin, $datosCuadrante] = $this->cuadranteVisible();
+
+        $grupos = $datosCuadrante['turnos']
+            ->groupBy(fn (Turno $turno) => $turno->instalacion_id.':'.$turno->proyecto_id)
+            ->sortBy(fn ($turnos) => [
+                $turnos->first()->instalacion?->nombre,
+                $turnos->first()->proyecto?->nombre,
+            ])
+            ->values();
+
+        $semanas = $grupos->flatMap(function ($turnos) {
+            $primero = $turnos->first();
+
+            return $turnos
+                ->groupBy(fn (Turno $turno) => $turno->fecha->copy()->startOfWeek(Carbon::MONDAY)->toDateString())
+                ->map(function ($turnosSemana, $lunes) use ($primero) {
+                    $inicioSemana = Carbon::parse($lunes);
+                    $turnosPorDia = $turnosSemana->groupBy(fn (Turno $turno) => $turno->fecha->toDateString());
+                    $dias = collect(range(0, 6))->map(function (int $offset) use ($inicioSemana, $turnosPorDia) {
+                        $fecha = $inicioSemana->copy()->addDays($offset);
+                        $franjas = $turnosPorDia->get($fecha->toDateString(), collect())
+                            ->flatMap(function (Turno $turno) {
+                                $horario = $turno->hora_inicio->format('H:i').' – '.$turno->hora_fin->format('H:i');
+
+                                if (! $turno->hora_inicio->isSameDay($turno->hora_fin)) {
+                                    $horario .= ' (+1 día)';
+                                }
+
+                                return $turno->asignacionesActivas
+                                    ->filter(fn (Asignacion $asignacion) => $asignacion->empleado
+                                        && (! $this->empleadoId || (int) $asignacion->empleado_id === $this->empleadoId))
+                                    ->map(fn (Asignacion $asignacion) => [
+                                        'nombre' => $asignacion->empleado->nombre_completo,
+                                        'horario' => $horario,
+                                    ]);
+                            });
+
+                        return compact('fecha', 'franjas');
+                    });
+
+                    return [
+                        'instalacion' => $primero->instalacion?->nombre ?? 'Sin instalación',
+                        'proyecto' => $primero->proyecto?->nombre ?? 'Sin proyecto',
+                        'dias' => $dias,
+                    ];
+                })
+                ->values();
+        });
+
+        $pdf = Pdf::loadView('pdf.cuadrante', compact('semanas', 'fechaInicio', 'fechaFin'))
+            ->setPaper('a4', 'landscape');
+
+        return response()->streamDownload(
+            function () use ($pdf): void {
+                echo $pdf->output();
+            },
+            'cuadrante-'.$fechaInicio->toDateString().'-'.$fechaFin->toDateString().'.pdf',
+            ['Content-Type' => 'application/pdf'],
+        );
+    }
+
+    private function cuadranteVisible(): array
     {
         $fechaRef = Carbon::parse($this->currentDate, 'Europe/Madrid');
 
@@ -574,6 +641,13 @@ class WeeklyRoster extends Component
                 )->count(),
             ];
         }
+
+        return [$fechaInicio, $fechaFin, $datosCuadrante];
+    }
+
+    public function render()
+    {
+        [$fechaInicio, $fechaFin, $datosCuadrante] = $this->cuadranteVisible();
 
         $turnosPorFecha = $datosCuadrante['turnos']->groupBy(function ($t) {
             return $t->fecha->toDateString();
