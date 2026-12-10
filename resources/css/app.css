@@ -75,6 +75,19 @@ html.light aside nav {
     --mita-sidebar-scroll-thumb: var(--mita-border-input);
 }
 
+html.light .mita-sidebar-toggle {
+    color: var(--mita-text-muted);
+}
+
+html.light .mita-sidebar-toggle-active {
+    color: var(--mita-accent-text);
+}
+
+html.light .mita-sidebar-toggle:hover {
+    background-color: var(--mita-hover);
+    color: var(--mita-text);
+}
+
 html.light aside {
     background-color: var(--mita-surface) !important;
     border-color: var(--mita-border) !important;

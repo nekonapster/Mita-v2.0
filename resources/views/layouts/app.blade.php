@@ -55,13 +55,27 @@
         x-transition:leave-end="opacity-0"></div>
 
     <!-- Sidebar Principal -->
-    <aside
+    <aside x-data="{
+        hasModules: false,
+        hasOpenModules: false,
+        syncModuleState() {
+            this.hasModules = !!this.$refs.moduleNav.querySelector(':scope > details');
+            this.hasOpenModules = !!this.$refs.moduleNav.querySelector(':scope > details[open]');
+        },
+        toggleModules() {
+            const expand = !this.hasOpenModules;
+            this.$refs.moduleNav.querySelectorAll(':scope > details').forEach(module => {
+                module.open = expand;
+            });
+            this.syncModuleState();
+        }
+    }" x-init="$nextTick(() => syncModuleState())"
         class="fixed inset-y-0 left-0 z-50 w-72 bg-slate-900/95 border-r border-slate-800/80 flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0"
         :class="mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
 
         <!-- Logo y Cabecera de la Marca -->
         <div class="h-16 flex items-center justify-between px-6 border-b border-slate-800">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
+            <a href="{{ route('dashboard') }}" aria-label="MiTa, ir al inicio" class="flex items-center gap-3">
                 <div
                     class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-sky-400 flex items-center justify-center text-white shadow-md shadow-cyan-900/40">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -85,19 +99,29 @@
         </div>
 
         <!-- Enlaces de Navegación por Módulos -->
-        <nav class="flex-1 px-4 py-4 space-y-2 overflow-y-auto text-xs font-medium [scrollbar-width:thin] [scrollbar-color:var(--mita-sidebar-scroll-thumb)_transparent]">
+        <nav id="sidebar-modules" x-ref="moduleNav" @toggle.capture="syncModuleState()"
+            class="flex-1 px-4 py-4 space-y-2 overflow-y-auto text-xs font-medium [scrollbar-width:thin] [scrollbar-color:var(--mita-sidebar-scroll-thumb)_transparent]">
 
             <!-- Panel General -->
             <div>
-                <a href="{{ route('dashboard') }}"
-                    class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-200 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('dashboard') ? 'bg-cyan-600/15 text-cyan-400 border border-cyan-500/20 font-semibold' : '' }}">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button type="button" @click="toggleModules()" :disabled="!hasModules"
+                    aria-controls="sidebar-modules"
+                    :aria-label="hasOpenModules ? 'Panel Principal: colapsar todo' : 'Panel Principal: expandir todo'"
+                    :title="hasOpenModules ? 'Colapsar todo' : 'Expandir todo'"
+                    class="mita-sidebar-toggle flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-slate-200 transition enabled:cursor-pointer hover:bg-slate-800/80 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-500 {{ request()->routeIs('dashboard') ? 'mita-sidebar-toggle-active bg-cyan-600/15 text-cyan-400 border-cyan-500/20 font-semibold' : 'border-transparent' }}">
+                    <svg aria-hidden="true" class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
                         </path>
                     </svg>
                     <span>Panel Principal</span>
-                </a>
+                    <svg x-cloak x-show="hasModules" aria-hidden="true"
+                        class="ml-auto size-4 shrink-0" fill="none" stroke="currentColor"
+                        stroke-width="1.5" stroke-linecap="round" viewBox="0 0 16 16">
+                        <path d="M4 8h8" />
+                        <path x-show="!hasOpenModules" d="M8 4v8" />
+                    </svg>
+                </button>
             </div>
 
             <!-- Módulo 1: Recursos Humanos -->
