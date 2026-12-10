@@ -67,6 +67,14 @@ html.light body {
 
 /* Barra lateral / Sidebar */
 
+aside nav {
+    --mita-sidebar-scroll-thumb: var(--color-slate-700);
+}
+
+html.light aside nav {
+    --mita-sidebar-scroll-thumb: var(--mita-border-input);
+}
+
 html.light aside {
     background-color: var(--mita-surface) !important;
     border-color: var(--mita-border) !important;

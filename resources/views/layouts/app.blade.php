@@ -85,7 +85,7 @@
         </div>
 
         <!-- Enlaces de Navegación por Módulos -->
-        <nav class="flex-1 px-4 py-4 space-y-6 overflow-y-auto text-xs font-medium">
+        <nav class="flex-1 px-4 py-4 space-y-2 overflow-y-auto text-xs font-medium [scrollbar-width:thin] [scrollbar-color:var(--mita-sidebar-scroll-thumb)_transparent]">
 
             <!-- Panel General -->
             <div>
@@ -102,12 +102,17 @@
 
             <!-- Módulo 1: Recursos Humanos -->
             @hasanyrole(['admin', 'rrhh'])
-            <div>
-                <div
-                    class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                    <span>1. Recursos Humanos</span>
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                </div>
+            <details class="group" @if (request()->routeIs('rrhh.empleados*', 'rrhh.ausencias*', 'rrhh.incidencias*', 'horas.validacion', 'rrhh.jornadas')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
+                    <span>Recursos Humanos</span>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
                 <div class="space-y-1">
                     <a href="{{ route('rrhh.empleados') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('rrhh.empleados*') ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold' : '' }}">
@@ -160,17 +165,22 @@
                     @endcan
 
                 </div>
-            </div>
+            </details>
             @endhasanyrole
 
             <!-- Módulo 2: Gestión de Servicios -->
             @hasanyrole(['admin', 'planner'])
-            <div>
-                <div
-                    class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                    <span>2. Servicios y Clientes</span>
-                    <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
-                </div>
+            <details class="group" @if (request()->routeIs('servicios.clientes*', 'servicios.proyectos*', 'servicios.necesidades*', 'servicios.catalogos*')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
+                    <span>Servicios y Clientes</span>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
                 <div class="space-y-1">
                     <a href="{{ route('servicios.clientes') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('servicios.clientes*') ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold' : '' }}">
@@ -208,17 +218,22 @@
                         <span>Categorías/Habilidades y Actividades</span>
                     </a>
                 </div>
-            </div>
+            </details>
             @endhasanyrole
 
             <!-- Módulo 3: Planificación de Personal -->
             @hasanyrole(['admin', 'planner'])
-            <div>
-                <div
-                    class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                    <span>3. Planificación</span>
-                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                </div>
+            <details class="group" @if (request()->routeIs('planificacion.cuadrante*', 'planificacion.turnos*')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
+                    <span>Planificación</span>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
                 <div class="space-y-1">
                     <a href="{{ route('planificacion.cuadrante') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('planificacion.cuadrante*') ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20 font-semibold' : '' }}">
@@ -238,19 +253,23 @@
                         <span>Gestión y Generación de Turnos</span>
                     </a>
                 </div>
-            </div>
+            </details>
             @endhasanyrole
 
             <!-- Módulo 4: Control Económico y Horas -->
             @can('viewAny', \App\Models\TarifaFacturacion::class)
 
-            <div>
-                <div
-                    class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-
-                    <span>4. Control Económico</span>
-                    <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
-                </div>
+            <details class="group" @if (request()->routeIs('economia.informes', 'economia.tarifas', 'economia.tarifas-facturacion', 'economia.informes-svc', 'economia.movimientos*')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
+                    <span>Control Económico</span>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
 
                 <div class="space-y-1">
 
@@ -330,17 +349,23 @@
                     @endcan
 
                 </div>
-            </div>
+            </details>
 
             @endcan
 
 
             <!-- Coordinación Operativa -->
             @hasanyrole(['coordinator', 'planner'])
-            <div>
-                <div class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Coordinación Operativa
-                </div>
+            <details class="group" @if (request()->routeIs('rrhh.incidencias*', 'coordinacion.sustituciones')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
+                    <span>Coordinación Operativa</span>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
 
                 <a href="{{ route('rrhh.incidencias') }}"
                     class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('rrhh.incidencias*') ? 'bg-cyan-500/10 text-cyan-400 font-semibold' : '' }}">
@@ -350,18 +375,23 @@
                     class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('coordinacion.sustituciones') ? 'bg-cyan-500/10 text-cyan-400 font-semibold' : '' }}">
                     <span>Ausencias y Sustituciones</span>
                 </a>
-            </div>
+            </details>
             @endhasanyrole
 
 
             <!-- Portal del Empleado -->
             @hasanyrole(['employee', 'coordinator', 'admin'])
-            <div>
-                <div
-                    class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
+            <details class="group" @if (request()->routeIs('portal.empleado*')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
                     <span>Portal del Empleado</span>
-                    <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-                </div>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
                 <div class="space-y-1">
                     <a href="{{ route('portal.empleado') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('portal.empleado*') ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20 font-semibold' : '' }}">
@@ -372,17 +402,22 @@
                         <span>Mis Turnos e Imputación</span>
                     </a>
                 </div>
-            </div>
+            </details>
             @endhasanyrole
 
             <!-- Administración de Usuarios -->
             @role('admin')
-            <div>
-                <div
-                    class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
+            <details class="group" @if (request()->routeIs('admin.usuarios*')) open @endif>
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-cyan-500 [&::-webkit-details-marker]:hidden">
                     <span>Administración</span>
-                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                </div>
+                    <span class="ml-auto flex items-center gap-2" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                        <svg class="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </summary>
                 <div class="space-y-1">
                     <a href="{{ route('admin.usuarios') }}"
                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition {{ request()->routeIs('admin.usuarios*') ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20 font-semibold' : '' }}">
@@ -396,7 +431,7 @@
                         <span>Usuarios y Roles</span>
                     </a>
                 </div>
-            </div>
+            </details>
             @endrole
 
         </nav>
