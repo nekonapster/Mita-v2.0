@@ -2,12 +2,15 @@
 
 namespace App\Livewire\Roster;
 
+use App\Models\Asignacion;
 use App\Models\Proyecto;
 use App\Models\Turno;
 use Carbon\Carbon;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
 class ShiftManager extends Component
@@ -124,72 +127,58 @@ class ShiftManager extends Component
 
     public function cambiarEstado(int $id, string $nuevoEstado): void
     {
-        $turno = Turno::findOrFail($id);
+        $this->feedbackMessage = null;
+        $this->feedbackError = null;
 
-        // 1. Comprobar permisos
-        \Illuminate\Support\Facades\Gate::authorize('update', $turno);
+        $this->feedbackMessage = DB::transaction(function () use ($id, $nuevoEstado) {
+            $turno = Turno::lockForUpdate()->findOrFail($id);
+            Gate::authorize('update', $turno);
 
-        // 2. Validar estados permitidos
-        $estadosPermitidos = [
-            Turno::ESTADO_BORRADOR,
-            Turno::ESTADO_PUBLICADO,
-            Turno::ESTADO_CANCELADO,
-        ];
+            if (! in_array($nuevoEstado, [Turno::ESTADO_BORRADOR, Turno::ESTADO_PUBLICADO, Turno::ESTADO_CANCELADO], true)) {
+                throw ValidationException::withMessages([
+                    'nuevoEstado' => 'El estado indicado no es válido.',
+                ]);
+            }
 
-        if (!in_array($nuevoEstado, $estadosPermitidos, true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'nuevoEstado' => 'El estado indicado no es válido.',
-            ]);
-        }
+            if ($turno->estado === $nuevoEstado) {
+                return 'El turno ya está en ese estado.';
+            }
 
-        // 3. Impedir reactivar turnos cancelados automáticamente
-        if (
-            $turno->estado === Turno::ESTADO_CANCELADO &&
-            $nuevoEstado !== Turno::ESTADO_CANCELADO
-        ) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'nuevoEstado' => 'Un turno cancelado requiere revisión para reactivarse.',
-            ]);
-        }
-
-        // 4. Cancelación del turno y sus asignaciones
-        if ($nuevoEstado === Turno::ESTADO_CANCELADO) {
-
-            \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
-
-                $turno = Turno::lockForUpdate()->findOrFail($id);
-
-                // Proteger cualquier registro de horas existente
-                if ($turno->asignaciones()->whereHas('registroHora')->exists()) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'nuevoEstado' => 'El turno tiene registros de horas y requiere revisión antes de cancelarse.',
+            if ($turno->estado === Turno::ESTADO_CANCELADO) {
+                if ($nuevoEstado !== Turno::ESTADO_BORRADOR) {
+                    throw ValidationException::withMessages([
+                        'nuevoEstado' => 'Restaurá el turno a borrador antes de publicarlo.',
                     ]);
                 }
 
-                // Cancelar todas las asignaciones sin eliminarlas
-                $turno->asignaciones()->update([
-                    'estado' => \App\Models\Asignacion::ESTADO_CANCELADO,
-                ]);
+                if ($turno->asignaciones()->whereHas('registroHora')->exists()) {
+                    throw ValidationException::withMessages([
+                        'nuevoEstado' => 'El turno tiene horas registradas. Revisá sus partes en Control de Horas antes de restaurarlo.',
+                    ]);
+                }
 
-                // Cancelar el turno
-                $turno->update([
-                    'estado' => Turno::ESTADO_CANCELADO,
-                ]);
-            });
+                $turno->update(['estado' => Turno::ESTADO_BORRADOR]);
 
-            $this->feedbackMessage = 'Turno y asignaciones cancelados correctamente.';
-            $this->feedbackError = null;
+                return 'Turno restaurado a borrador. Revisá las asignaciones antes de publicarlo.';
+            }
 
-            return;
-        }
+            if ($nuevoEstado === Turno::ESTADO_CANCELADO) {
+                if ($turno->asignaciones()->whereHas('registroHora')->exists()) {
+                    throw ValidationException::withMessages([
+                        'nuevoEstado' => 'No se puede cancelar el turno porque tiene horas registradas. Consultá sus partes en Control de Horas.',
+                    ]);
+                }
 
-        // 5. Resto de cambios de estado
-        $turno->update([
-            'estado' => $nuevoEstado,
-        ]);
+                $turno->asignaciones()->update(['estado' => Asignacion::ESTADO_CANCELADO]);
+                $turno->update(['estado' => Turno::ESTADO_CANCELADO]);
 
-        $this->feedbackMessage = "Turno actualizado a estado '{$nuevoEstado}'.";
-        $this->feedbackError = null;
+                return 'Turno y asignaciones cancelados correctamente.';
+            }
+
+            $turno->update(['estado' => $nuevoEstado]);
+
+            return "Turno actualizado a estado '{$nuevoEstado}'.";
+        });
     }
 
     public function confirmarEliminar(int $id): void
@@ -198,7 +187,7 @@ class ShiftManager extends Component
 
         $horasValidadas = $turno->asignaciones->filter(fn($a) => $a->registroHora?->estado === 'validado')->count();
         if ($horasValidadas > 0) {
-            $this->feedbackError = "No se puede eliminar este turno porque tiene {$horasValidadas} registro(s) de horas ya validados. Puedes cancelarlo en su lugar para mantener la integridad histórica.";
+            $this->feedbackError = "No se puede eliminar este turno porque tiene {$horasValidadas} registro(s) de horas ya validados. Consultá sus partes en Control de Horas.";
             $this->feedbackMessage = null;
             return;
         }

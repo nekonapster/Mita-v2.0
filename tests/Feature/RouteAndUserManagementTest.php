@@ -1514,6 +1514,8 @@ class RouteAndUserManagementTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(UserRoleManager::class)
             ->call('abrirModalEditar', $superadmin->id)
+            ->assertSet('modalOpen', false)
+            ->set('userId', $superadmin->id)
             ->set('selectedRoles', [$this->roleEmployee->id])
             ->set('name', 'Administrador intruso')
             ->set('email', 'intruso@mita.com')
@@ -1619,6 +1621,8 @@ class RouteAndUserManagementTest extends TestCase
         Livewire::actingAs($superadmin)
             ->test(UserRoleManager::class)
             ->call('abrirModalEditar', $superadmin->id)
+            ->assertSet('modalOpen', false)
+            ->set('userId', $superadmin->id)
             ->set('selectedRoles', [
                 Role::where('name', Role::ADMIN)->firstOrFail()->id,
             ])
@@ -1722,37 +1726,39 @@ class RouteAndUserManagementTest extends TestCase
         ]);
     }
 
-    public function test_superadmin_puede_editar_sus_datos_sin_rol_admin(): void
+    public function test_superadmin_no_puede_gestionar_su_cuenta_ni_asignar_el_rol_desde_el_crud(): void
     {
-        $rolSuperadmin = Role::where('name', Role::SUPERADMIN)->firstOrFail();
+        $rol = Role::where('name', Role::SUPERADMIN)->firstOrFail();
+        $owner = User::factory()->create(['name' => 'Nekonapster', 'activo' => true]);
+        $owner->roles()->attach($rol);
 
-        $nekonapster = User::factory()->create([
-            'name' => 'Nekonapster',
-            'email' => 'neko@mita.com',
-            'activo' => true,
-        ]);
-
-        // Solamente tiene el rol Superadministrador.
-        $nekonapster->roles()->sync([$rolSuperadmin->id]);
-
-        Livewire::actingAs($nekonapster)
+        Livewire::actingAs($owner)
             ->test(UserRoleManager::class)
-            ->call('abrirModalEditar', $nekonapster->id)
-            ->set('name', 'Nekonapster MiTa')
+            ->assertSee('Cuenta protegida')
+            ->assertDontSeeHtml('wire:click="abrirModalEditar('.$owner->id.')"')
+            ->assertDontSeeHtml('wire:click="cambiarEstadoCuenta('.$owner->id.')"')
+            ->assertDontSeeHtml('wire:click="confirmarEliminar('.$owner->id.')"')
+            ->call('abrirModalEditar', $owner->id)
+            ->assertSet('modalOpen', false)
+            ->set('userId', $owner->id)
+            ->set('name', 'Cambio rechazado')
             ->call('guardar')
-            ->assertHasNoErrors();
+            ->assertHasErrors('selectedRoles')
+            ->call('cambiarEstadoCuenta', $owner->id)
+            ->call('confirmarEliminar', $owner->id)
+            ->assertSet('modalDeleteOpen', false)
+            ->set('userToDeleteId', $owner->id)
+            ->call('eliminar')
+            ->call('abrirModalCrear')
+            ->assertDontSeeHtml('wire:model="selectedRoles" value="'.$rol->id.'"')
+            ->set('selectedRoles', [(string) $rol->id])
+            ->call('guardar')
+            ->assertHasErrors('selectedRoles');
 
-        $this->assertDatabaseHas('users', [
-            'id' => $nekonapster->id,
-            'name' => 'Nekonapster MiTa',
-            'email' => 'neko@mita.com',
-        ]);
-
-        $nekonapster->refresh()->load('roles');
-
-        $this->assertTrue($nekonapster->isSuperAdmin());
-        $this->assertFalse($nekonapster->hasRole(Role::ADMIN));
+        $this->assertDatabaseHas('users', ['id' => $owner->id, 'name' => 'Nekonapster', 'activo' => true]);
+        $this->assertTrue($owner->fresh()->isSuperAdmin());
     }
+
     public function test_no_se_puede_retirar_directamente_el_rol_superadmin(): void
     {
         $rolSuperadmin = Role::where('name', Role::SUPERADMIN)->firstOrFail();

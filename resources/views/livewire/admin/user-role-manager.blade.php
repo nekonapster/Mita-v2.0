@@ -150,33 +150,37 @@
                                 @endif
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                <div class="flex items-center justify-end gap-2">
-                                    <button wire:click="abrirModalEditar({{ $user->id }})"
-                                        class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700 hover:border-slate-600">
-                                        Editar
-                                    </button>
-                                    @if ($user->id !== auth()->id())
-                                        {{-- Bloquear / Desbloquear cuenta --}}
-                                        
-                                        <button 
-                                        type="button" 
-                                        wire:key="usuario-bloqueo-{{ $user->id }}" 
-                                        wire:click="cambiarEstadoCuenta({{ $user->id }})"
-                                        wire:confirm="¿Confirmas que deseas cambiar el acceso de este usuario?"
-                                        class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition
-            {{ $user->activo
-                ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                : 'bg-emerald-600 hover:bg-emerald-500 text-white' }}">
-                                            {{ $user->activo ? 'Bloquear' : 'Desbloquear' }}
+                                @if ($user->isSuperAdmin())
+                                    <span class="text-[11px] text-slate-400">Cuenta protegida</span>
+                                @else
+                                    <div class="flex items-center justify-end gap-2">
+                                        <button wire:click="abrirModalEditar({{ $user->id }})"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700 hover:border-slate-600">
+                                            Editar
                                         </button>
+                                        @if ($user->id !== auth()->id())
+                                            {{-- Bloquear / Desbloquear cuenta --}}
 
-                                        {{-- Eliminar usuario --}}
-                                        <button wire:click="confirmarEliminar({{ $user->id }})"
-                                            class="px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition border border-rose-500/20 hover:border-rose-500/40">
-                                            Eliminar
-                                        </button>
-                                    @endif
-                                </div>
+                                            <button
+                                            type="button"
+                                            wire:key="usuario-bloqueo-{{ $user->id }}"
+                                            wire:click="cambiarEstadoCuenta({{ $user->id }})"
+                                            wire:confirm="¿Confirmas que deseas cambiar el acceso de este usuario?"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition
+                {{ $user->activo
+                    ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white' }}">
+                                                {{ $user->activo ? 'Bloquear' : 'Desbloquear' }}
+                                            </button>
+
+                                            {{-- Eliminar usuario --}}
+                                            <button wire:click="confirmarEliminar({{ $user->id }})"
+                                                class="px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition border border-rose-500/20 hover:border-rose-500/40">
+                                                Eliminar
+                                            </button>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -263,7 +267,7 @@
                             permitida) *</label>
                         <div
                             class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                            @foreach ($allRoles as $role)
+                            @foreach ($assignableRoles as $role)
                                 <label
                                     class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-900 cursor-pointer transition">
                                     <input type="checkbox" wire:model="selectedRoles" value="{{ $role->id }}"

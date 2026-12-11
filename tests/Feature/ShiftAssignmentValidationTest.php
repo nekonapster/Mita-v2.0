@@ -307,6 +307,18 @@ class ShiftAssignmentValidationTest extends TestCase
 
         $this->assertEquals(0, $informe['horas_previstas']);
         $this->assertEquals(0, $informe['horas_realizadas']);
+
+        \Livewire\Livewire::actingAs($planner)
+            ->test(\App\Livewire\Roster\ShiftManager::class)
+            ->call('cambiarEstado', $this->turno->id, Turno::ESTADO_PUBLICADO)
+            ->assertHasErrors(['nuevoEstado'])
+            ->assertSee('Restaurá el turno a borrador antes de publicarlo.')
+            ->call('cambiarEstado', $this->turno->id, Turno::ESTADO_BORRADOR)
+            ->assertHasNoErrors();
+
+        $this->assertSame(Turno::ESTADO_BORRADOR, $this->turno->fresh()->estado);
+        $this->assertSame(0, $this->turno->asignacionesActivas()->count());
+        $this->assertSame(2, $this->turno->asignaciones()->count());
     }
 
     public function test_cannot_cancel_shift_with_registered_hours(): void
@@ -346,7 +358,8 @@ class ShiftAssignmentValidationTest extends TestCase
         \Livewire\Livewire::actingAs($planner)
             ->test(\App\Livewire\Roster\ShiftManager::class)
             ->call('cambiarEstado', $this->turno->id, Turno::ESTADO_CANCELADO)
-            ->assertHasErrors(['nuevoEstado']);
+            ->assertHasErrors(['nuevoEstado'])
+            ->assertSee('No se puede cancelar el turno porque tiene horas registradas.');
 
         // El turno debe continuar publicado
         $this->assertDatabaseHas('turnos', [

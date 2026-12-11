@@ -31,6 +31,12 @@
     </div>
     @endif
 
+    @error('nuevoEstado')
+        <div role="alert" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-400">
+            {{ $message }}
+        </div>
+    @enderror
+
     @if ($feedbackError)
     <div
         class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs flex items-center justify-between">
@@ -152,9 +158,9 @@
                                 Cancelar
                             </button>
                             @else
-                            <button wire:click="cambiarEstado({{ $t->id }}, 'publicado')"
+                            <button wire:click="cambiarEstado({{ $t->id }}, 'borrador')"
                                 class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 text-[10px]">
-                                Restaurar
+                                Restaurar a borrador
                             </button>
                             @endif
                             <button wire:click="confirmarEliminar({{ $t->id }})" title="Eliminar turno"

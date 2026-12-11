@@ -103,6 +103,11 @@ Route::middleware(['auth'])->group(function () {
     // Administración del Sistema (Gestión de usuarios y asignación de roles)
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/usuarios', UserRoleManager::class)->name('usuarios');
+        Route::get('/zona-de-peligro', [\App\Http\Controllers\DangerZoneController::class, 'show'])
+            ->name('danger-zone.show');
+        Route::post('/zona-de-peligro', [\App\Http\Controllers\DangerZoneController::class, 'update'])
+            ->middleware('throttle:6,1')
+            ->name('danger-zone.update');
     });
 
     // Coordinación Operativa

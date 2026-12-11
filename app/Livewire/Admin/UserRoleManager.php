@@ -61,7 +61,17 @@ class UserRoleManager extends Component
     public function abrirModalEditar(int $id): void
     {
         $this->resetValidation();
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
         $user = User::with('roles')->findOrFail($id);
+        if ($user->isSuperAdmin()) {
+            $this->modalOpen = false;
+            $this->feedbackError = 'La cuenta Superadministrador se gestiona fuera del CRUD de usuarios.';
+
+            return;
+        }
+
+        $this->feedbackError = null;
         $this->userId = $user->id;
         $this->name = $user->name;
         $this->email = $user->email;
@@ -77,38 +87,19 @@ class UserRoleManager extends Component
         // Normalizar el correo antes de validar y guardar.
         $this->email = mb_strtolower(trim($this->email), 'UTF-8');
 
-        // Un administrador normal no puede modificar cuentas Superadmin.
-        if ($this->userId !== null && !auth()->user()?->isSuperAdmin()) {
+        abort_unless(auth()->user()?->isAdmin(), 403);
 
-            // Consultamos el usuario real, no los roles enviados desde el formulario.
-            $usuarioEditado = User::with('roles')->findOrFail($this->userId);
+        if ($this->userId !== null && User::findOrFail($this->userId)->isSuperAdmin()) {
+            $this->addError('selectedRoles', 'La cuenta Superadministrador se gestiona fuera del CRUD de usuarios.');
 
-            if ($usuarioEditado->isSuperAdmin()) {
-                $this->addError(
-                    'selectedRoles',
-                    'No tienes permisos para modificar una cuenta Superadministrador.'
-                );
-
-                return;
-            }
+            return;
         }
 
-        // Solo un Superadministrador puede asignar el rol Superadmin.
-        if (!auth()->user()?->isSuperAdmin()) {
+        $rolSuperadmin = Role::where('name', Role::SUPERADMIN)->value('id');
+        if ($rolSuperadmin !== null && in_array((string) $rolSuperadmin, array_map('strval', $this->selectedRoles), true)) {
+            $this->addError('selectedRoles', 'El rol Superadministrador no se puede asignar desde este formulario.');
 
-            $rolSuperadmin = Role::where('name', Role::SUPERADMIN)->first();
-
-            if (
-                $rolSuperadmin &&
-                in_array($rolSuperadmin->id, $this->selectedRoles)
-            ) {
-                $this->addError(
-                    'selectedRoles',
-                    'No tienes permisos para asignar el rol Superadministrador.'
-                );
-
-                return;
-            }
+            return;
         }
 
         $rules = [
@@ -155,25 +146,6 @@ class UserRoleManager extends Component
             'selectedRoles.min' => 'Debe asignar al menos un rol al usuario.',
 
         ]);
-
-        // Impedir que un Superadministrador se retire su propio rol.
-        if ($this->userId !== null && (int) $this->userId === (int) auth()->id()) {
-
-            $rolSuperadmin = Role::where('name', Role::SUPERADMIN)->first();
-
-            if (
-                $rolSuperadmin &&
-                auth()->user()->isSuperAdmin() &&
-                !in_array($rolSuperadmin->id, $this->selectedRoles)
-            ) {
-                $this->addError(
-                    'selectedRoles',
-                    'No puedes quitarte tu propio rol de Superadministrador.'
-                );
-
-                return;
-            }
-        }
 
         // Impedir que un administrador normal se retire su propio rol.
         if ($this->userId !== null && (int) $this->userId === (int) auth()->id()) {
@@ -228,6 +200,8 @@ class UserRoleManager extends Component
 
     public function confirmarEliminar(int $id): void
     {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
         $this->feedbackError = null;
 
         if ($id === auth()->id()) {
@@ -238,8 +212,8 @@ class UserRoleManager extends Component
 
         $user = User::with('roles')->findOrFail($id);
 
-        // Impedir que un administrador normal intente eliminar al Superadministrador.
-        if ($user->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
+        // Proteger la cuenta Superadministrador.
+        if ($user->isSuperAdmin()) {
             $this->feedbackError =
                 'No tienes permisos para eliminar una cuenta Superadministrador.';
 
@@ -283,8 +257,8 @@ class UserRoleManager extends Component
         try {
             $user = User::with('roles')->findOrFail($this->userToDeleteId);
 
-            // Impedir que un administrador normal elimine un Superadministrador.
-            if ($user->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
+            // Proteger la cuenta Superadministrador.
+            if ($user->isSuperAdmin()) {
                 $this->feedbackError =
                     'No tienes permisos para eliminar una cuenta Superadministrador.';
 
@@ -340,9 +314,8 @@ class UserRoleManager extends Component
 
         $usuario = User::findOrFail($id);
 
-        // Un administrador normal no puede cambiar el estado
-        // de una cuenta Superadministrador.
-        if ($usuario->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
+        // Proteger el acceso de la cuenta Superadministrador.
+        if ($usuario->isSuperAdmin()) {
             $this->feedbackError =
                 'No tienes permisos para modificar el estado de un Superadministrador.';
 
@@ -402,9 +375,12 @@ class UserRoleManager extends Component
             })
             ->orderBy('name');
 
+        $roles = Role::orderBy('name')->get();
+
         return view('livewire.admin.user-role-manager', [
             'users' => $query->paginate(10),
-            'allRoles' => Role::orderBy('name')->get(),
+            'allRoles' => $roles,
+            'assignableRoles' => $roles->where('name', '!=', Role::SUPERADMIN),
             'allEmployees' => Empleado::where('activo', true)->orderBy('apellidos')->orderBy('nombre')->get(),
         ])->layout('layouts.app', ['title' => 'Gestión de Usuarios y Roles']);
     }

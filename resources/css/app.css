@@ -1,5 +1,65 @@
 @import 'tailwindcss';
 
+@plugin "daisyui" {
+    themes: all;
+    include: select;
+    exclude: themecontroller;
+    prefix: "dui-";
+}
+
+/* Conectar las superficies de MiTa a la paleta elegida, conservando sus clases. */
+html[data-theme] {
+    --color-slate-950: var(--color-base-300);
+    --color-slate-900: var(--color-base-100);
+    --color-slate-800: var(--color-base-200);
+    --color-slate-700: color-mix(in oklab, var(--color-base-content) 25%, var(--color-base-200));
+    --color-slate-600: color-mix(in oklab, var(--color-base-content) 42%, var(--color-base-200));
+    --color-slate-500: color-mix(in oklab, var(--color-base-content) 66%, var(--color-base-100));
+    --color-slate-400: color-mix(in oklab, var(--color-base-content) 75%, var(--color-base-100));
+    --color-slate-300: color-mix(in oklab, var(--color-base-content) 88%, var(--color-base-100));
+    --color-slate-200: var(--color-base-content);
+    --color-slate-100: var(--color-base-content);
+}
+
+html[data-theme] .text-white:not(:is(a, button, [role="button"], [class*="bg-gradient"], [class*="bg-linear"])),
+html[data-theme] .text-white:is(.bg-slate-950, .bg-slate-900, .bg-slate-800, .bg-slate-700),
+html[data-theme] :is(aside, header) a:not([class*="bg-"]) .text-white {
+    color: var(--color-base-content);
+}
+
+/* Los colores de estado deben seguir siendo legibles sobre las nuevas superficies claras. */
+html[data-theme] :is(.text-cyan-300, .text-cyan-400) { --mita-status-ink: var(--color-cyan-400); }
+html[data-theme] :is(.text-sky-300, .text-sky-400) { --mita-status-ink: var(--color-sky-400); }
+html[data-theme] :is(.text-emerald-300, .text-emerald-400) { --mita-status-ink: var(--color-emerald-400); }
+html[data-theme] :is(.text-amber-300, .text-amber-400) { --mita-status-ink: var(--color-amber-400); }
+html[data-theme] :is(.text-rose-300, .text-rose-400) { --mita-status-ink: var(--color-rose-400); }
+html[data-theme] :is(.text-purple-300, .text-purple-400) { --mita-status-ink: var(--color-purple-400); }
+html[data-theme] :is(.text-indigo-300, .text-indigo-400) { --mita-status-ink: var(--color-indigo-400); }
+
+html[data-theme] :is(.text-cyan-300, .text-cyan-400, .text-sky-300, .text-sky-400,
+    .text-emerald-300, .text-emerald-400, .text-amber-300, .text-amber-400,
+    .text-rose-300, .text-rose-400, .text-purple-300, .text-purple-400, .text-indigo-300, .text-indigo-400) {
+    color: light-dark(
+        color-mix(in oklab, var(--color-base-content) 62%, var(--mita-status-ink)),
+        color-mix(in oklab, var(--color-base-content) 12%, var(--mita-status-ink))
+    );
+}
+
+html[data-theme] .mita-sidebar-toggle-active {
+    background-color: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));
+    color: var(--color-base-content);
+}
+
+html:not([data-theme]) {
+    color-scheme: dark;
+}
+
+html:not([data-theme]) .mita-theme-select {
+    --color-base-100: var(--mita-surface, var(--color-slate-800));
+    --color-base-content: var(--mita-text, var(--color-slate-200));
+    --color-base-300: var(--mita-border-input, var(--color-slate-700));
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
@@ -47,11 +107,6 @@ html.light {
 
     /* Cabecera */
     --mita-header: rgba(229, 233, 240, 0.95);
-
-    /* Dashboard */
-    --mita-hero-start: #eceff4;
-    --mita-hero-middle: #e5e9f0;
-    --mita-hero-end: #c8d6e5;
 
     /* Modales */
     --mita-backdrop: rgba(46, 52, 64, 0.45);
@@ -266,13 +321,8 @@ html.light .fixed.inset-0.bg-slate-950\/80 {
 
 /* Dashboard: panel de bienvenida */
 
-html.light .dashboard-hero {
-    background: linear-gradient(120deg,
-            var(--mita-hero-start),
-            var(--mita-hero-middle),
-            var(--mita-hero-end)) !important;
-
-    border-color: var(--mita-border) !important;
+.dashboard-hero {
+    background-color: var(--mita-surface, var(--color-slate-900));
 }
 
 html.light .dashboard-hero h1 {
@@ -310,11 +360,6 @@ main table tbody td :is(p, span, small) {
 /* ========================================================
    MODO CLARO — CONTRASTE Y ACABADO VISUAL
    ======================================================== */
-
-/* Sombras suaves en el panel de bienvenida */
-html.light .dashboard-hero {
-    box-shadow: 0 2px 6px rgba(46, 52, 64, 0.08) !important;
-}
 
 /* Botones del panel de bienvenida */
 html.light .dashboard-hero a.text-white {

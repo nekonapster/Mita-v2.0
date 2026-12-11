@@ -12,50 +12,13 @@
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
     </style>
-    <script>
-        if (localStorage.getItem('mita_theme') === 'light') {
-            document.documentElement.classList.add('light');
-        } else {
-            document.documentElement.classList.remove('light');
-        }
-    </script>
+    @include('layouts.partials.theme-bootstrap')
 </head>
-<body class="h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-slate-100 antialiased selection:bg-cyan-500 selection:text-white"
-    x-data="{ 
-        isDark: localStorage.getItem('mita_theme') !== 'light',
-        toggleTheme() {
-            this.isDark = !this.isDark;
-            if (this.isDark) {
-                localStorage.setItem('mita_theme', 'dark');
-                document.documentElement.classList.remove('light');
-            } else {
-                localStorage.setItem('mita_theme', 'light');
-                document.documentElement.classList.add('light');
-            }
-        }
-    }">
+<body class="h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-slate-100 antialiased selection:bg-cyan-500 selection:text-white">
     
     <!-- Selector flotante de tema -->
     <div class="fixed top-4 right-4 z-50">
-        <button type="button" @click="toggleTheme()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 text-slate-300 border border-slate-700 hover:text-white hover:bg-slate-700 transition shadow-lg backdrop-blur-md">
-            <template x-if="isDark">
-                <span class="flex items-center gap-1.5">
-                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                    </svg>
-                    <span>Tema Claro</span>
-                </span>
-            </template>
-            <template x-if="!isDark">
-                <span class="flex items-center gap-1.5">
-                    <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
-                    </svg>
-                    <span>Tema Oscuro</span>
-                </span>
-            </template>
-        </button>
+        @include('layouts.partials.theme-selector')
     </div>
 
     <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
