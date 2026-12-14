@@ -39,7 +39,8 @@
                 ->filter(fn ($asignacion) => $asignacion->turno->fecha->toDateString() === $inicioLocal->toDateString()
                     || $asignacion->turno->hora_fin->copy()->tz('Europe/Madrid')->toDateString() === $inicioLocal->toDateString());
             $etiqueta = $sesion['requiere_revision'] ? 'Requiere revisión'
-                : ($sesion['asignacion'] ? 'Turno pendiente de revisar' : 'Sin turno asociado');
+                : ($sesion['asignacion'] || (isset($datos['approved_shift_request_id']) && $opciones->isNotEmpty())
+                    ? 'Turno pendiente de revisar' : 'Sin turno asociado');
         @endphp
         <article class="rounded-xl border border-slate-700 p-3 space-y-2" wire:key="clock-{{ $marca->id }}">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -58,6 +59,9 @@
                 @if($sesion['asignacion'])
                 <p class="text-xs text-slate-400">El turno ya está identificado. Revisá en la tabla si su parte fue editado o validado.</p>
                 @elseif($opciones->isNotEmpty())
+                @if(isset($datos['approved_shift_request_id']))
+                <p class="text-xs text-slate-400">Revisá el horario y el parte existente antes de elegir una asignación.</p>
+                @endif
                 <form wire:submit="vincularFichajes('{{ $marca->id }}')" class="flex flex-wrap items-end gap-2">
                     <label class="text-xs text-slate-400">
                         Asignación de MiTa
@@ -66,7 +70,7 @@
                             <option value="">Elegí una asignación</option>
                             @foreach($opciones as $asignacion)
                             <option value="{{ $asignacion->id }}">
-                                {{ $asignacion->turno->fecha->format('d/m/Y') }} · {{ $asignacion->turno->hora_inicio->copy()->tz('Europe/Madrid')->format('H:i') }} · {{ $asignacion->turno->instalacion->nombre }}
+                                {{ $asignacion->turno->fecha->format('d/m/Y') }} · {{ $asignacion->turno->hora_inicio->format('H:i') }} · {{ $asignacion->turno->instalacion->nombre }}
                             </option>
                             @endforeach
                         </select>
@@ -156,13 +160,19 @@
                             <span class="font-semibold text-white block">{{ $turno->fecha->format('d/m/Y') }}</span>
                             <span class="text-[11px] text-slate-300">{{ $turno->instalacion->nombre }}</span>
                             <span class="text-[10px] text-slate-400 block font-mono">
-                                Previsto: {{ Carbon\Carbon::parse($turno->hora_inicio)->tz('Europe/Madrid')->format('H:i') }}-{{
-                                Carbon\Carbon::parse($turno->hora_fin)->tz('Europe/Madrid')->format('H:i') }} ({{ $horasPrevistas }}h)
+                                Previsto: {{ $turno->hora_inicio->format('H:i') }}-{{
+                                $turno->hora_fin->format('H:i') }} ({{ $horasPrevistas }}h)
                             </span>
                         </td>
                         <td class="px-5 py-3.5 whitespace-nowrap font-mono">
-                            <div>{{ Carbon\Carbon::parse($reg->inicio_real)->tz('Europe/Madrid')->format('H:i') }} - {{
-                                Carbon\Carbon::parse($reg->fin_real)->tz('Europe/Madrid')->format('H:i') }}</div>
+                            @php
+                            // Los partes manuales ya se guardan en hora local. MiTaClock importa en UTC.
+                            $esParteMiTaClock = str_starts_with($reg->observaciones ?? '', 'Piloto MiTaClock. ');
+                            $inicioReal = $esParteMiTaClock ? $reg->inicio_real->copy()->tz('Europe/Madrid') : $reg->inicio_real;
+                            $finReal = $esParteMiTaClock ? $reg->fin_real->copy()->tz('Europe/Madrid') : $reg->fin_real;
+                            @endphp
+                            <div>{{ $inicioReal->format('H:i') }} - {{
+                                $finReal->format('H:i') }}</div>
                             @if($reg->observaciones)
                             <span class="text-[10px] text-slate-400 font-sans block max-w-xs truncate">
                                 "{{ $reg->observaciones }}"

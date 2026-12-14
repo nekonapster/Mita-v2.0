@@ -135,6 +135,74 @@ class MitaClockImportTest extends TestCase
         $this->assertSame(-32.25, $resumen['diferencia_semanal']);
     }
 
+    public function test_jornadas_olvidadas_aprobadas_concilian_partes_validados_y_generan_pendientes(): void
+    {
+        $fecha = '2026-12-14';
+        $categoria = Categoria::create(['nombre' => 'Socorrista', 'codigo' => 'SOC']);
+        $empleado = Empleado::create([
+            'nombre' => 'Lucía', 'apellidos' => 'Piloto', 'categoria_id' => $categoria->id,
+            'activo' => true, 'mitaclock_ref' => 'MITA-EMP-PRUEBA',
+        ]);
+        $cliente = Cliente::create(['razon_social' => 'Cliente Piloto']);
+        $instalacion = Instalacion::create(['cliente_id' => $cliente->id, 'nombre' => 'Piscina']);
+        $actividad = Actividad::create(['nombre' => 'Socorrismo']);
+        $proyecto = Proyecto::create([
+            'cliente_id' => $cliente->id, 'nombre' => 'Piloto', 'fecha_inicio' => $fecha,
+        ]);
+        $empleadoExterno = Str::uuid()->toString();
+        $eventos = [];
+        $parteValidado = null;
+
+        foreach ([['08:00', '12:00', '07:00', '11:00'], ['13:00', '17:00', '12:00', '16:00']] as $i => [$inicio, $fin, $inicioUtc, $finUtc]) {
+            $turno = Turno::create([
+                'proyecto_id' => $proyecto->id, 'instalacion_id' => $instalacion->id,
+                'actividad_id' => $actividad->id, 'categoria_id' => $categoria->id, 'plazas_necesarias' => 1,
+                'fecha' => $fecha, 'hora_inicio' => "$fecha $inicio:00",
+                'hora_fin' => "$fecha $fin:00", 'estado' => Turno::ESTADO_PUBLICADO,
+            ]);
+            $asignacion = Asignacion::create(['turno_id' => $turno->id, 'empleado_id' => $empleado->id]);
+            if ($i === 0) {
+                $parteValidado = RegistroHora::create([
+                    'asignacion_id' => $asignacion->id, 'inicio_real' => "$fecha $inicio:00",
+                    'fin_real' => "$fecha $fin:00", 'descanso_minutos' => 0,
+                    'horas_computables' => 4, 'estado' => RegistroHora::ESTADO_VALIDADO,
+                ]);
+            }
+            $solicitud = Str::uuid()->toString();
+            foreach (['shift_start' => $inicioUtc, 'shift_end' => $finUtc] as $tipo => $hora) {
+                $eventos[] = [
+                    'event_id' => Str::uuid()->toString(), 'employee_id' => $empleadoExterno,
+                    'employee_external_ref' => $empleado->mitaclock_ref, 'type' => $tipo,
+                    'source' => 'admin', 'corrects_event_id' => null, 'time_source' => 'device_declared',
+                    'device_declared_at_utc' => "$fecha"."T$hora:00Z",
+                    'approved_shift_request_id' => $solicitud,
+                ];
+            }
+        }
+
+        config(['services.mitaclock' => ['url' => 'http://mitaclock.test', 'key' => 'prueba']]);
+        $publicarSolicitud = false;
+        Http::fake(function () use ($eventos, &$publicarSolicitud) {
+            return Http::response([
+                'schema_version' => 'mita-clock.v1',
+                'events' => $publicarSolicitud ? $eventos : array_map(
+                    fn (array $evento) => array_diff_key($evento, ['approved_shift_request_id' => true]), $eventos
+                ),
+            ]);
+        });
+
+        $inbox = app(MitaClockInbox::class);
+        $this->assertSame(['eventos' => 4, 'partes' => 0], $inbox->traer());
+        $this->assertCount(4, $inbox->sesiones());
+        $publicarSolicitud = true;
+        $this->assertSame(['eventos' => 0, 'partes' => 2], $inbox->traer());
+        $this->assertCount(0, $inbox->sesiones());
+        $this->assertDatabaseCount('registros_horas', 2);
+        $this->assertSame(RegistroHora::ESTADO_VALIDADO, $parteValidado->fresh()->estado);
+        $this->assertDatabaseHas('registros_horas', ['estado' => RegistroHora::ESTADO_PENDIENTE, 'horas_computables' => 4]);
+        $this->assertSame(['eventos' => 0, 'partes' => 0], $inbox->traer());
+    }
+
     private function simularMiTaClock(): void
     {
         config(['services.mitaclock' => ['url' => 'http://mitaclock.test', 'key' => 'clave-local-de-pruebas']]);

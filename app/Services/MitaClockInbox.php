@@ -57,6 +57,10 @@ class MitaClockInbox
                         'payload' => $evento,
                     ]);
                     $guardados += (int) $registro->wasRecentlyCreated;
+                    $solicitud = $evento['approved_shift_request_id'] ?? null;
+                    if (Str::isUuid($solicitud ?? '') && !isset($registro->payload['approved_shift_request_id'])) {
+                        $registro->update(['payload' => [...$registro->payload, 'approved_shift_request_id' => $solicitud]]);
+                    }
                 }
 
                 return $guardados;
@@ -94,6 +98,20 @@ class MitaClockInbox
         $pendientes = collect();
 
         foreach (MitaClockEvent::orderBy('occurred_at')->orderBy('id')->get()->groupBy('clock_employee_id') as $eventos) {
+            [$corregidos, $eventos] = $eventos->partition(fn (MitaClockEvent $evento) =>
+                ($evento->payload['source'] ?? null) === 'admin'
+                && Str::isUuid($evento->payload['approved_shift_request_id'] ?? '')
+            );
+            foreach ($corregidos->groupBy('payload.approved_shift_request_id') as $marcas) {
+                if (!$incluirVinculadas && $marcas->first()->registro_hora_id !== null) {
+                    continue;
+                }
+
+                $completa = $marcas->pluck('payload.type')->all() === ['shift_start', 'shift_end']
+                    && $marcas->first()->occurred_at < $marcas->last()->occurred_at;
+                $pendientes->push($this->resumen($marcas, $completa, !$completa));
+            }
+
             $sesion = collect();
             foreach ($eventos as $evento) {
                 $tipo = $evento->payload['type'] ?? null;
@@ -164,7 +182,23 @@ class MitaClockInbox
             );
 
             $asignacion->empleado()->lockForUpdate()->firstOrFail();
-            $parteExistente = $asignacion->registroHora()->first();
+            $parteExistente = $asignacion->registroHora()->lockForUpdate()->first();
+            if ($parteExistente
+                && isset($inicio->payload['approved_shift_request_id'])
+                && $parteExistente->estado === RegistroHora::ESTADO_VALIDADO
+                && (int) $parteExistente->descanso_minutos === 0) {
+                $zonaParte = str_starts_with($parteExistente->observaciones ?? '', 'Piloto MiTaClock. ')
+                    ? 'UTC' : 'Europe/Madrid';
+                $coincide = CarbonImmutable::parse($parteExistente->inicio_real->toDateTimeString(), $zonaParte)
+                    ->equalTo(CarbonImmutable::parse($inicio->occurred_at, 'UTC'))
+                    && CarbonImmutable::parse($parteExistente->fin_real->toDateTimeString(), $zonaParte)
+                        ->equalTo(CarbonImmutable::parse($sesion['fin']->occurred_at, 'UTC'));
+                if ($coincide) {
+                    $inicio->update(['registro_hora_id' => $parteExistente->id]);
+
+                    return $parteExistente;
+                }
+            }
             $tramosAnteriores = $parteExistente
                 ? $this->sesiones(true)
                     ->filter(fn (array $fila) => (int) $fila['inicio']->registro_hora_id === $parteExistente->id)
@@ -191,6 +225,19 @@ class MitaClockInbox
     private function coincidenciaUnica(array $sesion): ?int
     {
         $hora = CarbonImmutable::parse($sesion['inicio']->occurred_at, 'UTC');
+        if (isset($sesion['inicio']->payload['approved_shift_request_id'])) {
+            $inicioLocal = $hora->tz('Europe/Madrid');
+            $finLocal = CarbonImmutable::parse($sesion['fin']->occurred_at, 'UTC')->tz('Europe/Madrid');
+            $ids = Asignacion::where('estado', '!=', Asignacion::ESTADO_CANCELADO)
+                ->whereHas('empleado', fn ($query) => $query->where('activo', true)
+                    ->whereNotNull('mitaclock_ref')->where('mitaclock_ref', $sesion['referencia']))
+                ->whereHas('turno', fn ($query) => $query->where('estado', Turno::ESTADO_PUBLICADO)
+                    ->where('hora_inicio', $inicioLocal->toDateTimeString())
+                    ->where('hora_fin', $finLocal->toDateTimeString()))
+                ->limit(2)->pluck('id');
+
+            return $ids->count() === 1 ? (int) $ids->first() : null;
+        }
         $asignaciones = Asignacion::where('estado', '!=', Asignacion::ESTADO_CANCELADO)
             ->whereHas('empleado', fn ($query) => $query->where('activo', true)
                 ->whereNotNull('mitaclock_ref')->where('mitaclock_ref', $sesion['referencia']))
