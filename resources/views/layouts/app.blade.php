@@ -326,7 +326,7 @@
                             </path>
                         </svg>
 
-                        <span>Tarifas de Coste</span>
+                        <span>Coste de personal por hora</span>
                     </a>
 
                     @endhasanyrole

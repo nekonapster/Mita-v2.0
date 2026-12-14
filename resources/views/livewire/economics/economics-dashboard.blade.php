@@ -296,7 +296,7 @@
             </p>
             <a href="{{ route('economia.tarifas') }}"
                 class="underline text-amber-400 hover:text-white mt-1.5 inline-block font-medium">
-                Ir a configurar tarifas de coste →
+                Configurar coste de personal por hora →
             </a>
         </div>
     </div>

@@ -4,10 +4,10 @@
         <div>
             <h1 class="text-xl font-black text-white flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
-                Control Económico · Catálogo de Tarifas de Coste por Hora
+                Control Económico · Coste de personal por hora
             </h1>
             <p class="text-xs text-slate-400 mt-1">
-                Tarifas por hora para cálculo de costes previstos y reales. Prioridad: tarifa de empleado > tarifa de categoría profesional.
+                Calculá el coste interno de personal previsto y real. El coste del empleado tiene prioridad sobre el de su categoría.
             </p>
         </div>
 
@@ -16,7 +16,7 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
             </svg>
-            Nueva Tarifa
+            Nuevo coste por hora
         </button>
     </div>
 
@@ -143,7 +143,7 @@
         <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-xs">
                 <h3 class="text-base font-bold text-white mb-4">
-                    {{ $tarifaId ? 'Editar Tarifa de Coste' : 'Nueva Tarifa de Coste' }}
+                    {{ $tarifaId ? 'Editar coste por hora' : 'Nuevo coste por hora' }}
                 </h3>
 
                 <form wire:submit="guardar" class="space-y-4">
@@ -232,7 +232,7 @@
                         </svg>
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-white">¿Eliminar tarifa de coste?</h4>
+                        <h4 class="text-sm font-bold text-white">¿Eliminar este coste por hora?</h4>
                         <p class="text-[11px] text-slate-400">Esta acción eliminará la tarifa seleccionada del catálogo.</p>
                     </div>
                 </div>

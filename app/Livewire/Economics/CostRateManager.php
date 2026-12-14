@@ -154,9 +154,9 @@ class CostRateManager extends Component
             $tarifa->delete();
             $this->modalDeleteOpen = false;
             $this->tarifaToDeleteId = null;
-            $this->feedbackMessage = 'Tarifa de coste eliminada con éxito.';
+            $this->feedbackMessage = 'Coste por hora eliminado correctamente.';
             $this->feedbackError = null;
-            session()->flash('success', 'Tarifa de coste eliminada con éxito.');
+            session()->flash('success', 'Coste por hora eliminado correctamente.');
         } catch (\Throwable $e) {
             $this->modalDeleteOpen = false;
             $this->feedbackError = 'No se puede eliminar la tarifa porque está asociada a cálculos o registros existentes.';
@@ -175,7 +175,7 @@ class CostRateManager extends Component
             'tarifas' => $query->paginate(15),
             'categorias' => Categoria::where('activo', true)->orderBy('nombre')->get(),
             'empleados' => Empleado::where('activo', true)->orderBy('nombre')->get(),
-        ])->layout('layouts.app', ['title' => 'Tarifas de Coste']);
+        ])->layout('layouts.app', ['title' => 'Coste de personal por hora']);
     }
 
 

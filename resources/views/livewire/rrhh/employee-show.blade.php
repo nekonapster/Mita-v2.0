@@ -38,7 +38,7 @@
             </button>
             <button wire:click="abrirModalTarifa"
                 class="px-3 py-2 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-400 border border-slate-700 transition">
-                + Tarifa Coste
+                + Coste por hora
             </button>
         </div>
     </div>
@@ -212,7 +212,7 @@
         </button>
         <button wire:click="$set('activeTab', 'tarifas')"
             class="px-4 py-3 font-semibold border-b-2 transition {{ $activeTab === 'tarifas' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-slate-400 hover:text-white' }}">
-            Tarifas de Coste ({{ $empleado->tarifasCoste->count() }})
+            Coste por hora ({{ $empleado->tarifasCoste->count() }})
         </button>
         <button wire:click="$set('activeTab', 'asignaciones')"
             class="px-4 py-3 font-semibold border-b-2 transition {{ $activeTab === 'asignaciones' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white' }}">
@@ -354,12 +354,12 @@
     </div>
     @endif
 
-    <!-- Pestaña 3: Tarifas de Coste -->
+    <!-- Pestaña 3: Coste por hora -->
     @if ($activeTab === 'tarifas')
     <div class="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden shadow-xl text-xs">
         <div class="p-4 border-b border-slate-800 flex items-center justify-between">
             <div>
-                <span class="font-bold text-white block">Tarifas de Coste del Empleado</span>
+                <span class="font-bold text-white block">Coste del empleado por hora</span>
                 <span class="text-[11px] text-slate-400">Si no tiene tarifa personalizada, se utiliza la tarifa
                     general de su categoría ({{ $empleado->categoria->nombre ?? '' }}).</span>
             </div>
@@ -602,7 +602,7 @@
     <div
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-xs">
-            <h3 class="text-base font-bold text-white mb-4">Asignar Tarifa de Coste Específica</h3>
+            <h3 class="text-base font-bold text-white mb-4">Configurar coste del empleado por hora</h3>
             <form wire:submit="guardarTarifa" class="space-y-4">
                 <div>
                     <label class="block text-slate-300 font-medium mb-2">
