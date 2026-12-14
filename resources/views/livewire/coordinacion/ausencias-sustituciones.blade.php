@@ -10,7 +10,7 @@
     </div>
 
     @can('registrarSustituciones')
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-3xl space-y-5">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full space-y-5">
 
         <h2 class="text-base font-bold text-white">
             Registrar ausencia de empleado
