@@ -1,4 +1,6 @@
-import themes from 'daisyui/functions/themeOrder';
+// import themes from 'daisyui/functions/themeOrder';
+
+const themes = ['light', 'dark', 'cupcake', 'dracula', 'forest'];
 
 const daisyThemes = new Set(themes.map(theme => 'daisy:' + theme));
 const root = document.documentElement;

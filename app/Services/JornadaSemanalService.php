@@ -4,6 +4,10 @@ namespace App\Services;
 
 use App\Models\Contrato;
 use App\Models\Empleado;
+use App\Models\Ausencia;
+use App\Models\Sustitucion;
+use App\Models\SustitucionTramo;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class JornadaSemanalService
@@ -35,11 +39,19 @@ class JornadaSemanalService
 
         $horasValidadas = (float) $resumen['horas_realizadas'];
 
+        [$horasCubiertas, $descuentoBolsa] = $this->ajustesPorSustitucion(
+            $empleado,
+            Carbon::parse($inicio->toDateString(), 'Europe/Madrid')->utc(),
+            Carbon::parse($inicio->toDateString(), 'Europe/Madrid')->addWeek()->utc(),
+        );
+
         return [
             'jornada_contractual' => $jornadaContractual,
             'horas_validadas' => $horasValidadas,
+            'horas_ausencia_cubiertas_empresa' => $horasCubiertas,
+            'horas_descuento_bolsa_sustitucion' => $descuentoBolsa,
             'diferencia_semanal' => round(
-                $horasValidadas - $jornadaContractual,
+                $horasValidadas + $horasCubiertas - $jornadaContractual - $descuentoBolsa,
                 2
             ),
         ];
@@ -54,14 +66,19 @@ class JornadaSemanalService
         $inicio = Carbon::parse($desde)->startOfWeek();
         $fin = Carbon::parse($hasta)->endOfWeek();
 
+        $cierres = DB::table('cierres_jornadas')
+            ->where('empleado_id', $empleado->id)
+            ->whereBetween('semana_inicio', [$inicio->toDateString(), $fin->toDateString()])
+            ->pluck('datos_consolidados', 'semana_inicio');
+
         $saldo = $saldoInicial;
         $semanas = [];
 
         while ($inicio->lte($fin)) {
-            $resultado = $this->calcular(
-                $empleado,
-                $inicio->toDateString()
-            );
+            $semana = $inicio->toDateString();
+            $resultado = $cierres->has($semana)
+                ? json_decode($cierres->get($semana), true, 512, JSON_THROW_ON_ERROR)
+                : $this->calcular($empleado, $semana);
 
             $saldo = round(
                 $saldo + $resultado['diferencia_semanal'],
@@ -82,5 +99,40 @@ class JornadaSemanalService
             'semanas' => $semanas,
             'saldo_final' => $saldo,
         ];
+    }
+
+    private function ajustesPorSustitucion(Empleado $empleado, Carbon $inicio, Carbon $fin): array
+    {
+        $modalidadesEmpresa = [Sustitucion::PAGO_EMPRESA, Sustitucion::PAGO_EMPRESA_DESCUENTO_HORAS];
+        $tramos = SustitucionTramo::query()
+            ->where('inicio', '<', $fin)
+            ->where('fin', '>', $inicio)
+            ->whereHas('sustitucion', fn ($query) => $query
+                ->whereIn('modalidad_pago', $modalidadesEmpresa)
+                ->whereHas('ausencia', fn ($ausencias) => $ausencias
+                    ->where('empleado_id', $empleado->id)
+                    ->where('estado', Ausencia::ESTADO_APROBADA)))
+            ->with('sustitucion')
+            ->orderBy('inicio')
+            ->get();
+
+        $finCubierto = $finDescuento = $inicio->timestamp;
+        $segundosCubiertos = $segundosDescuento = 0;
+
+        foreach ($tramos as $tramo) {
+            $desde = max($inicio->timestamp, $tramo->inicio->timestamp);
+            $hasta = min($fin->timestamp, $tramo->fin->timestamp);
+
+            // Contar cada minuto una vez, aunque varios sustitutos cubran el mismo tramo.
+            $segundosCubiertos += max(0, $hasta - max($desde, $finCubierto));
+            $finCubierto = max($finCubierto, $hasta);
+
+            if ($tramo->sustitucion->modalidad_pago === Sustitucion::PAGO_EMPRESA_DESCUENTO_HORAS) {
+                $segundosDescuento += max(0, $hasta - max($desde, $finDescuento));
+                $finDescuento = max($finDescuento, $hasta);
+            }
+        }
+
+        return [$segundosCubiertos / 3600, $segundosDescuento / 3600];
     }
 }

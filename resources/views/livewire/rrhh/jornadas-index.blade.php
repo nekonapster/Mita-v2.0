@@ -108,6 +108,17 @@
 
                     <td class="p-3">
                         {{ $computo['diferencia_semanal'] }} h
+                        @if (! empty($computo['horas_ausencia_cubiertas_empresa']))
+                            <div class="text-xs text-slate-400">
+                                Cubiertas por ATAAA {{ number_format($computo['horas_ausencia_cubiertas_empresa'], 2, ',', '.') }} h
+                            </div>
+                        @endif
+                        @if (! empty($computo['horas_descuento_bolsa_sustitucion']))
+                            <div class="text-xs text-slate-400">
+                                Débito de bolsa {{ number_format($computo['horas_descuento_bolsa_sustitucion'], 2, ',', '.') }} h
+                            </div>
+                        @endif
+
                     </td>
 
                     <td class="p-3 text-amber-400">
