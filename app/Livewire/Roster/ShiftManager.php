@@ -232,18 +232,78 @@ class ShiftManager extends Component
         }
     }
 
-    public function render()
+    public array $turnosSeleccionados = [];
+
+    public function updated(string $propiedad): void
     {
-        $query = Turno::with(['proyecto', 'instalacion', 'actividad', 'categoria', 'asignacionesActivas.empleado'])
+        if (in_array($propiedad, ['estadoFiltro', 'proyectoFiltro', 'fechaDesde', 'fechaHasta'], true)) {
+            $this->turnosSeleccionados = [];
+            $this->resetPage();
+        }
+    }
+
+    private function borradoresFiltrados(): \Illuminate\Database\Eloquent\Builder
+    {
+        return $this->turnosFiltrados()->where('estado', Turno::ESTADO_BORRADOR);
+    }
+
+    public function seleccionarBorradores(): void
+    {
+        Gate::authorize('publish', Turno::class);
+
+        $ids = $this->borradoresFiltrados()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $this->turnosSeleccionados = count($ids) === count($this->turnosSeleccionados)
+            && !array_diff($ids, $this->turnosSeleccionados) ? [] : $ids;
+    }
+
+    public function publicarSeleccionados(): void
+    {
+        Gate::authorize('publish', Turno::class);
+        $this->feedbackMessage = $this->feedbackError = null;
+
+        $this->validate([
+            'turnosSeleccionados' => ['required', 'array'],
+            'turnosSeleccionados.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+
+        $ids = $this->turnosSeleccionados;
+        $publicados = DB::transaction(function () use ($ids) {
+            $permitidos = $this->borradoresFiltrados()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($permitidos->count() !== count($ids)) {
+                return 0;
+            }
+
+            return $this->borradoresFiltrados()->whereKey($permitidos->all())
+                ->update(['estado' => Turno::ESTADO_PUBLICADO]);
+        });
+
+        $this->turnosSeleccionados = [];
+        if ($publicados === 0) {
+            $this->feedbackError = 'La selección cambió. Volvé a seleccionar los turnos en borrador.';
+            return;
+        }
+
+        $this->feedbackMessage = "Se han publicado {$publicados} turnos seleccionados.";
+    }
+
+    private function turnosFiltrados(): \Illuminate\Database\Eloquent\Builder
+    {
+        return Turno::query()
             ->when($this->estadoFiltro !== '', fn($q) => $q->where('estado', $this->estadoFiltro))
             ->when($this->proyectoFiltro, fn($q) => $q->where('proyecto_id', $this->proyectoFiltro))
             ->when($this->fechaDesde, fn($q) => $q->where('fecha', '>=', $this->fechaDesde))
-            ->when($this->fechaHasta, fn($q) => $q->where('fecha', '<=', $this->fechaHasta))
-            ->orderBy('fecha')
-            ->orderBy('hora_inicio');
+            ->when($this->fechaHasta, fn($q) => $q->where('fecha', '<=', $this->fechaHasta));
+    }
+
+    public function render()
+    {
+        $query = $this->turnosFiltrados()
+            ->with(['proyecto', 'instalacion', 'actividad', 'categoria', 'asignacionesActivas.empleado'])
+            ->orderBy('fecha')->orderBy('hora_inicio')->orderBy('id');
 
         return view('livewire.roster.shift-manager', [
             'turnos' => $query->paginate(15),
+            'cantidadBorradores' => Gate::allows('publish', Turno::class) ? $this->borradoresFiltrados()->count() : 0,
             'proyectos' => Proyecto::orderBy('nombre')->get(),
             'proyectosPendientesPublicacion' => Proyecto::query()
                 ->whereHas('turnos', function ($query) {

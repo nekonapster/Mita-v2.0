@@ -425,6 +425,22 @@ class ShiftGenerationTest extends TestCase
         );
 
         $this->assertSame(5, Asignacion::count());
+
+        [$primero, $segundo] = $turnos->take(2)->all();
+        $primero->update(['estado' => Turno::ESTADO_BORRADOR]);
+        $segundo->update(['estado' => Turno::ESTADO_BORRADOR]);
+
+        Livewire::actingAs($planner)->test(ShiftManager::class)
+            ->set('fechaDesde', '2026-06-01')
+            ->set('fechaHasta', '2026-06-07')
+            ->call('seleccionarBorradores')
+            ->assertSet('turnosSeleccionados', fn ($ids) => count($ids) === 2)
+            ->set('turnosSeleccionados', [(string) $primero->id])
+            ->call('publicarSeleccionados')
+            ->assertHasNoErrors();
+
+        $this->assertSame(Turno::ESTADO_PUBLICADO, $primero->fresh()->estado);
+        $this->assertSame(Turno::ESTADO_BORRADOR, $segundo->fresh()->estado);
     }
 
     public function test_abrir_publicacion_no_publica_turnos_sin_confirmacion(): void

@@ -83,10 +83,30 @@
     <!-- Tabla de Turnos -->
     <div class="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden shadow-xl text-xs">
         <div class="overflow-x-auto">
+            @can('publish', \App\Models\Turno::class)
+                <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <label class="flex items-center gap-2 text-sm text-slate-300">
+                        <input type="checkbox" wire:click="seleccionarBorradores"
+                            @checked($cantidadBorradores > 0 && count($turnosSeleccionados) === $cantidadBorradores)
+                            @disabled($cantidadBorradores === 0)>
+                        Seleccionar todos los borradores filtrados ({{ $cantidadBorradores }})
+                    </label>
+                    <button type="button" wire:click="publicarSeleccionados"
+                        wire:confirm="¿Publicar los {{ count($turnosSeleccionados) }} turnos seleccionados?"
+                        wire:loading.attr="disabled" @disabled(!$turnosSeleccionados)
+                        class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        Publicar todos los seleccionados ({{ count($turnosSeleccionados) }})
+                    </button>
+                    @error('turnosSeleccionados') <p role="alert" class="text-sm text-rose-400">{{ $message }}</p> @enderror
+                </div>
+            @endcan
             <table class="w-full text-left">
                 <thead
                     class="bg-slate-950/70 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                     <tr>
+                        @can('publish', \App\Models\Turno::class)
+                            <th class="px-5 py-3.5"><span class="sr-only">Seleccionar turno</span></th>
+                        @endcan
                         <th class="px-5 py-3.5">Fecha</th>
                         <th class="px-5 py-3.5">Horario</th>
                         <th class="px-5 py-3.5">Instalación y Servicio</th>
@@ -97,7 +117,15 @@
                 </thead>
                 <tbody class="divide-y divide-slate-800/60 text-slate-300">
                     @forelse($turnos as $t)
-                    <tr class="hover:bg-slate-800/40 transition">
+                    <tr class="hover:bg-slate-800/40 transition" wire:key="publicacion-turno-{{ $t->id }}">
+                        @can('publish', \App\Models\Turno::class)
+                            <td class="px-5 py-3.5">
+                                @if ($t->estado === \App\Models\Turno::ESTADO_BORRADOR)
+                                    <input type="checkbox" wire:model.live="turnosSeleccionados" value="{{ $t->id }}"
+                                        aria-label="Seleccionar turno del {{ $t->fecha->format('d/m/Y') }} en {{ $t->instalacion->nombre }}">
+                                @endif
+                            </td>
+                        @endcan
                         <td class="px-5 py-3.5 font-bold text-white whitespace-nowrap">
                             {{ $t->fecha->format('d/m/Y') }}
                         </td>
@@ -175,7 +203,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-5 py-8 text-center text-slate-400">
+                        <td colspan="{{ auth()->user()->can('publish', \App\Models\Turno::class) ? 7 : 6 }}" class="px-5 py-8 text-center text-slate-400">
                             No se encontraron turnos en el rango seleccionado.
                         </td>
                     </tr>

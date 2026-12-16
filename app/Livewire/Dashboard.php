@@ -20,6 +20,14 @@ class Dashboard extends Component
 {
     public string $periodoPlanificacion = 'weekly';
 
+    public ?int $ayuntamientoTurnosId = null;
+    public ?int $instalacionTurnosId = null;
+
+    public function updatedAyuntamientoTurnosId(): void
+    {
+        $this->instalacionTurnosId = null;
+    }
+
     public function render()
     {
         $user = auth()->user();
@@ -64,21 +72,42 @@ class Dashboard extends Component
 
         // Datos específicos para el Empleado
         $misProximosTurnos = collect();
+        $ayuntamientosTurnos = collect();
+        $instalacionesTurnos = collect();
         $misHorasPendientes = 0;
         if ($user->employee_id) {
             $misProximosTurnos = Turno::whereHas('asignacionesActivas', function ($q) use ($user) {
                 $q->where('empleado_id', $user->employee_id);
             })
+            ->where('estado', Turno::ESTADO_PUBLICADO)
             ->where('fecha', '>=', $hoy->toDateString())
-            ->with(['instalacion', 'actividad'])
+            ->with(['instalacion.cliente', 'actividad', 'proyecto'])
             ->orderBy('fecha')
             ->orderBy('hora_inicio')
-            ->take(5)
             ->get();
+
+            $ayuntamientosTurnos = $misProximosTurnos->pluck('instalacion.cliente')
+                ->filter()->unique('id')->sortBy('razon_social');
+
+            if ($this->ayuntamientoTurnosId !== null) {
+                $misProximosTurnos = $misProximosTurnos->filter(
+                    fn (Turno $turno) => (int) $turno->instalacion?->cliente_id === $this->ayuntamientoTurnosId
+                );
+            }
+
+            $instalacionesTurnos = $misProximosTurnos->pluck('instalacion')
+                ->filter()->unique('id')->sortBy('nombre');
+
+            if ($this->instalacionTurnosId !== null) {
+                $misProximosTurnos = $misProximosTurnos->filter(
+                    fn (Turno $turno) => (int) $turno->instalacion_id === $this->instalacionTurnosId
+                );
+            }
 
             $misHorasPendientes = Asignacion::where('empleado_id', $user->employee_id)
                 ->where('estado', Asignacion::ESTADO_CONFIRMADO)
-                ->whereHas('turno', fn ($q) => $q->where('fecha', '<=', $hoy->toDateString()))
+                ->whereHas('turno', fn ($q) => $q->where('estado', Turno::ESTADO_PUBLICADO)
+                    ->whereDate('fecha', '<=', $hoy->toDateString()))
                 ->doesntHave('registroHora')
                 ->count();
         }
@@ -96,6 +125,8 @@ class Dashboard extends Component
             'proyectoActivo' => $proyectoActivo,
             'informeEconomico' => $informeEconomico,
             'misProximosTurnos' => $misProximosTurnos,
+            'ayuntamientosTurnos' => $ayuntamientosTurnos,
+            'instalacionesTurnos' => $instalacionesTurnos,
             'misHorasPendientes' => $misHorasPendientes,
         ])->layout('layouts.app', ['title' => 'Panel de Control']);
     }

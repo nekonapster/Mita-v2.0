@@ -1448,19 +1448,40 @@ class WeeklyRosterGenerationTest extends TestCase
             'plazas_necesarias' => 1,
         ];
 
-        Turno::create(array_merge($datosBase, [
+        $publicado = Turno::create(array_merge($datosBase, [
             'hora_inicio' => Carbon::parse('2026-06-15 08:00'),
             'hora_fin' => Carbon::parse('2026-06-15 12:00'),
             'estado' => Turno::ESTADO_PUBLICADO,
         ]));
 
-        Turno::create(array_merge($datosBase, [
+        $borrador = Turno::create(array_merge($datosBase, [
             'hora_inicio' => Carbon::parse('2026-06-15 16:00'),
             'hora_fin' => Carbon::parse('2026-06-15 20:00'),
             'estado' => Turno::ESTADO_BORRADOR,
         ]));
 
+        $empleado = Empleado::create([
+            'nombre' => 'Martín',
+            'apellidos' => 'Test',
+            'categoria_id' => $categoria->id,
+            'activo' => true,
+        ]);
+        $usuario->update(['employee_id' => $empleado->id]);
+
+        foreach ([$publicado, $borrador] as $turno) {
+            Asignacion::create([
+                'turno_id' => $turno->id,
+                'empleado_id' => $empleado->id,
+                'estado' => Asignacion::ESTADO_CONFIRMADO,
+            ]);
+        }
+
+        $this->travelTo(Carbon::parse('2026-06-15 07:00', 'Europe/Madrid'));
         $this->actingAs($usuario);
+
+        Livewire::test(\App\Livewire\Dashboard::class)
+            ->assertViewHas('misProximosTurnos', fn ($turnos) => $turnos->modelKeys() === [$publicado->id])
+            ->assertViewHas('misHorasPendientes', 1);
 
         Livewire::test(WeeklyRoster::class)
             ->set('viewMode', 'weekly')

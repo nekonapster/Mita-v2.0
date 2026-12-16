@@ -324,11 +324,36 @@
             </a>
         </div>
 
-        @if($misProximosTurnos->isEmpty())
-        <p class="text-xs text-slate-400 py-3">No tienes turnos programados en los próximos días.</p>
-        @else
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            @foreach($misProximosTurnos as $t)
+        @if($ayuntamientosTurnos->isNotEmpty())
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="text-xs text-slate-300">
+                    Ayuntamiento
+                    <select wire:model.live="ayuntamientoTurnosId"
+                        class="block w-full mt-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-200">
+                        <option value="">Todos los ayuntamientos</option>
+                        @foreach($ayuntamientosTurnos as $ayuntamiento)
+                            <option value="{{ $ayuntamiento->id }}">{{ $ayuntamiento->razon_social }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-xs text-slate-300">
+                    Instalación
+                    <select wire:model.live="instalacionTurnosId" wire:key="instalaciones-turnos-{{ $ayuntamientoTurnosId ?? 'todas' }}"
+                        class="block w-full mt-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-200">
+                        <option value="">Todas las instalaciones</option>
+                        @foreach($instalacionesTurnos as $instalacion)
+                            <option value="{{ $instalacion->id }}">{{ $instalacion->nombre }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+        @endif
+
+        @forelse($misProximosTurnos->groupBy('proyecto_id') as $turnosServicio)
+        <section class="space-y-2">
+            <h3 class="text-sm font-bold text-white">{{ $turnosServicio->first()->proyecto?->nombre ?? 'Sin proyecto' }}</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            @foreach($turnosServicio as $t)
             <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50 text-xs">
                 <div class="flex items-center justify-between mb-1">
                     <span class="font-bold text-white">{{ $t->fecha->format('d/m/Y') }}</span>
@@ -341,8 +366,11 @@
                 <p class="text-[11px] text-slate-400">{{ $t->actividad->nombre }}</p>
             </div>
             @endforeach
-        </div>
-        @endif
+            </div>
+        </section>
+        @empty
+            <p class="text-xs text-slate-400 py-3">No hay próximos turnos publicados para los filtros seleccionados.</p>
+        @endforelse
     </div>
     @endif
 </div>
