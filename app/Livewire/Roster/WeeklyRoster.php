@@ -44,6 +44,7 @@ class WeeklyRoster extends Component
 
     public function mount(): void
     {
+        $this->viewMode = request()->query('vista') === 'monthly' ? 'monthly' : 'weekly';
         $this->currentDate = now('Europe/Madrid')->toDateString();
     }
 

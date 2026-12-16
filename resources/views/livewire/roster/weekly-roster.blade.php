@@ -17,7 +17,7 @@
             </h3>
 
             <p class="text-xs text-slate-400 mt-1">
-                Completa las plazas vacantes del proyecto seleccionado
+                Completa solo las plazas vacantes de los turnos en borrador del proyecto seleccionado
                 sin modificar asignaciones existentes.
             </p>
         </div>

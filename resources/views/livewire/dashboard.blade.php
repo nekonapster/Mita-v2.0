@@ -77,7 +77,7 @@
                         Atención: Hay {{ $conflictosPendientes->count() }} conflicto(s) pendiente(s) de resolver en la
                         planificación
                     </h2>
-                    <a href="{{ route('planificacion.cuadrante') }}"
+                    <a href="{{ $enlaceCuadrante }}"
                         class="text-xs text-rose-400 hover:text-rose-200 underline font-medium">
                         Ir al cuadrante →
                     </a>
@@ -109,24 +109,32 @@
     </div>
     @endif
 
-    <!-- Bloque 1: Cobertura Semanal de Servicios (Planificador / Admin) -->
+    <!-- Cobertura de servicios -->
     @hasanyrole(['admin', 'planner'])
     <div>
-        <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex flex-wrap items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                Planificación Semanal (Semana actual)
+                Planificación
+                <span class="text-xs font-medium normal-case tracking-normal">{{ $rangoPlanificacion }}</span>
             </h2>
-            <a href="{{ route('planificacion.cuadrante') }}" class="text-xs text-cyan-400 hover:underline">
-                Ver cuadrante detallado
-            </a>
+            <div class="flex flex-wrap items-center gap-3">
+                <select wire:model.live="periodoPlanificacion" aria-label="Período de planificación"
+                    class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white">
+                    <option value="weekly">Semanal</option>
+                    <option value="monthly">Mensual</option>
+                </select>
+                <a href="{{ $enlaceCuadrante }}" class="text-xs text-cyan-400 hover:underline">
+                    Ver cuadrante detallado
+                </a>
+            </div>
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl">
                 <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Total Turnos</span>
                 <p class="text-2xl font-extrabold text-white mt-1">{{ $metricasPlanificacion['total'] }}</p>
-                <span class="text-[10px] text-slate-500">Programados esta semana</span>
+                <span class="text-[10px] text-slate-500">Programados en el período</span>
             </div>
 
             <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl">

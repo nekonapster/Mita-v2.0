@@ -21,7 +21,7 @@ class AutomaticScheduleServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_generador_respeta_asignaciones_manuales(): void
+    public function test_generador_respeta_asignaciones_manuales_e_ignora_publicados(): void
     {
         // Preparar los datos.
         $categoria = Categoria::create([
@@ -64,7 +64,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 10:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00'),
             'plazas_necesarias' => 2,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         // Asignación manual que nunca debe modificarse.
@@ -74,10 +74,19 @@ class AutomaticScheduleServiceTest extends TestCase
             'estado' => Asignacion::ESTADO_CONFIRMADO,
         ]);
 
+        $turnoPublicado = $turno->replicate();
+        $turnoPublicado->estado = Turno::ESTADO_PUBLICADO;
+        $turnoPublicado->fecha = '2026-06-16';
+        $turnoPublicado->hora_inicio = '2026-06-16 10:00:00';
+        $turnoPublicado->hora_fin = '2026-06-16 18:00:00';
+        $turnoPublicado->save();
+
         // Ejecutar el generador.
         $generador = app(AutomaticScheduleService::class);
 
-        $generador->generar($proyecto, '2026-06-15', '2026-06-15');
+        $generador->generar($proyecto, '2026-06-15', '2026-06-16');
+
+        $this->assertDatabaseMissing('asignaciones', ['turno_id' => $turnoPublicado->id]);
 
         // Comprobar que la asignación manual permanece intacta.
         $this->assertDatabaseHas('asignaciones', [
@@ -155,7 +164,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 10:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00'),
             'plazas_necesarias' => 2,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         $manual = Asignacion::create([
@@ -240,7 +249,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'categoria_id' => $categoria->id,
             'fecha' => '2026-06-15',
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ];
 
         // Pedro ya está trabajando en Piscina A.
@@ -336,7 +345,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 10:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         // Pedro tiene vacaciones aprobadas que coinciden con el turno.
@@ -418,7 +427,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 10:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         $generador = app(AutomaticScheduleService::class);
@@ -578,7 +587,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 08:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 12:00:00'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         $turnoOtraPiscina = Turno::create([
@@ -590,7 +599,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 14:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         app(AutomaticScheduleService::class)->generar(
@@ -677,7 +686,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 08:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 12:00:00'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         $turnoOtraPiscina = Turno::create([
@@ -689,7 +698,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 14:00:00'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         // Sin indicar instalación: generación global del proyecto.
@@ -774,7 +783,7 @@ class AutomaticScheduleServiceTest extends TestCase
                 'hora_inicio' => Carbon::parse("$fecha 08:00:00", 'Europe/Madrid'),
                 'hora_fin' => Carbon::parse("$fecha 16:00:00", 'Europe/Madrid'),
                 'plazas_necesarias' => 1,
-                'estado' => Turno::ESTADO_PUBLICADO,
+                'estado' => Turno::ESTADO_BORRADOR,
             ]);
         };
 
@@ -884,7 +893,7 @@ class AutomaticScheduleServiceTest extends TestCase
                 'hora_inicio' => Carbon::parse("$fecha 08:00:00", 'Europe/Madrid'),
                 'hora_fin' => Carbon::parse("$fecha 16:00:00", 'Europe/Madrid'),
                 'plazas_necesarias' => 1,
-                'estado' => Turno::ESTADO_PUBLICADO,
+                'estado' => Turno::ESTADO_BORRADOR,
             ]);
         };
 
@@ -1000,7 +1009,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 10:00:00', 'Europe/Madrid'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00', 'Europe/Madrid'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         // Pedro estaba asignado, pero su asignación fue cancelada.
@@ -1102,7 +1111,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'hora_inicio' => Carbon::parse('2026-06-15 10:00:00', 'Europe/Madrid'),
             'hora_fin' => Carbon::parse('2026-06-15 18:00:00', 'Europe/Madrid'),
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ]);
 
         // Juan estaba asignado, pero su participación fue cancelada.
@@ -1190,7 +1199,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'actividad_id' => $actividad->id,
             'categoria_id' => $categoria->id,
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ];
 
         // Lunes: 10 horas ya asignadas.
@@ -1296,7 +1305,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'actividad_id' => $actividad->id,
             'categoria_id' => $categoria->id,
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ];
 
         // Domingo 22:00 a lunes 06:00 (hora española).
@@ -1414,7 +1423,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'actividad_id' => $actividad->id,
             'categoria_id' => $categoria->id,
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ];
 
         $crearTurno = function ($fecha, $inicio, $fin) use ($datosTurno) {
@@ -1570,7 +1579,7 @@ class AutomaticScheduleServiceTest extends TestCase
             'actividad_id' => $actividad->id,
             'categoria_id' => $categoria->id,
             'plazas_necesarias' => 1,
-            'estado' => Turno::ESTADO_PUBLICADO,
+            'estado' => Turno::ESTADO_BORRADOR,
         ];
 
         // Usamos semanas distintas para evitar el cambio a mitad de semana.

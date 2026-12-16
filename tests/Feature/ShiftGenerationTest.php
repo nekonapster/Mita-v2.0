@@ -379,6 +379,14 @@ class ShiftGenerationTest extends TestCase
         $planner = User::factory()->create();
         $planner->roles()->attach($rol->id);
 
+        // Asignar mientras los turnos siguen en borrador.
+        app(AutomaticScheduleService::class)->generar(
+            $proyecto,
+            '2026-06-01',
+            '2026-06-07',
+            $instalacionId
+        );
+
         Livewire::actingAs($planner)
             ->test(ShiftManager::class)
             ->set('proyectoFiltro', $proyecto->id)
@@ -395,14 +403,6 @@ class ShiftGenerationTest extends TestCase
             Turno::where('proyecto_id', $proyecto->id)
                 ->where('estado', Turno::ESTADO_PUBLICADO)
                 ->count()
-        );
-
-        // 3. Ejecutar asignación automática.
-        app(AutomaticScheduleService::class)->generar(
-            $proyecto,
-            '2026-06-01',
-            '2026-06-07',
-            $instalacionId
         );
 
         // 4. Comprobar asignaciones y vacantes.

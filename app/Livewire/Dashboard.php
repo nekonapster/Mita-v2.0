@@ -18,23 +18,27 @@ use Livewire\Component;
 
 class Dashboard extends Component
 {
+    public string $periodoPlanificacion = 'weekly';
+
     public function render()
     {
         $user = auth()->user();
         $hoy = Carbon::now('Europe/Madrid');
-        $inicioSemana = $hoy->copy()->startOfWeek();
-        $finSemana = $hoy->copy()->endOfWeek();
+        $modo = $this->periodoPlanificacion === 'monthly' ? 'monthly' : 'weekly';
+        $inicio = $modo === 'monthly' ? $hoy->copy()->startOfMonth() : $hoy->copy()->startOfWeek();
+        $fin = $modo === 'monthly' ? $hoy->copy()->endOfMonth() : $hoy->copy()->endOfWeek();
 
-        // Métricas de Planificación (Semana actual)
-        $rosterService = new RosterService();
-        $cuadranteSemanal = $rosterService->getCuadrante([
-            'fecha_inicio' => $inicioSemana,
-            'fecha_fin' => $finSemana,
+        $cuadrante = app(RosterService::class)->getCuadrante([
+            'fecha_inicio' => $inicio,
+            'fecha_fin' => $fin,
         ]);
 
-        $metricasPlanificacion = $cuadranteSemanal['estadisticas'];
+        $metricasPlanificacion = $cuadrante['estadisticas'];
         $conflictosPendientes = Asignacion::where('tiene_conflicto', true)
             ->where('estado', '!=', Asignacion::ESTADO_CANCELADO)
+            ->whereHas('turno', fn ($query) => $query
+                ->where('estado', '!=', Turno::ESTADO_CANCELADO)
+                ->whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()]))
             ->with(['turno.instalacion', 'empleado'])
             ->get();
 
@@ -81,6 +85,8 @@ class Dashboard extends Component
 
         return view('livewire.dashboard', [
             'metricasPlanificacion' => $metricasPlanificacion,
+            'rangoPlanificacion' => $inicio->format('d/m/Y').' – '.$fin->format('d/m/Y'),
+            'enlaceCuadrante' => route('planificacion.cuadrante', ['vista' => $modo]),
             'conflictosPendientes' => $conflictosPendientes,
             'empleadosActivos' => $empleadosActivos,
             'contratosVigentes' => $contratosVigentes,

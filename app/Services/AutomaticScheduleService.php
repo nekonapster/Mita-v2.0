@@ -23,10 +23,10 @@ class AutomaticScheduleService
 
     ): void {
 
-        // Trabajar únicamente sobre turnos publicados del proyecto.
+        // Trabajar únicamente sobre turnos en borrador del proyecto.
         $turnos = Turno::query()
             ->where('proyecto_id', $proyecto->id)
-            ->where('estado', Turno::ESTADO_PUBLICADO)
+            ->where('estado', Turno::ESTADO_BORRADOR)
             ->whereDate('fecha', '>=', $fechaDesde)
             ->whereDate('fecha', '<=', $fechaHasta)
             ->when(
