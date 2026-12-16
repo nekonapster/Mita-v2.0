@@ -58,3 +58,13 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
 # Mita-v2.0
+
+## Habilitar la Zona de peligro
+
+Consultá el ID de tu cuenta propietaria en la base de datos de esa instalación. La cuenta debe estar activa y tener el rol de superadministrador.
+
+Definí `MITA_DANGER_ZONE_OWNER_ID` en el archivo `.env` local o en las variables de entorno del despliegue. Usá el ID obtenido para esa instalación.
+
+Aplicá la configuración. Con Laravel Sail, ejecutá `./vendor/bin/sail artisan config:clear`. En el despliegue, actualizá la caché de configuración si tu proceso de despliegue la usa.
+
+Entrá con la cuenta propietaria y buscá **Zona de peligro** debajo de **Administración**, al final del menú lateral.
