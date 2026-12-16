@@ -117,6 +117,11 @@
                             a {{ $n->fecha_fin_vigencia->format('d/m/Y') }}
                         </td>
                         <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
+                            @if ($n->turnos->isNotEmpty())
+                                <span class="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                                    Turno generado
+                                </span>
+                            @endif
                             <button wire:click="abrirModalGenerar({{ $n->id }})"
                                 class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition text-[11px]">
                                 ⚡ Generar Turnos
