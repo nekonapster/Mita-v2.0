@@ -45,6 +45,11 @@ html[data-theme] :is(.text-cyan-300, .text-cyan-400, .text-sky-300, .text-sky-40
     );
 }
 
+html[data-theme] #sidebar-modules :is(a, button, summary):is(:hover, :focus-visible) {
+    background-color: var(--color-base-200);
+    color: var(--color-base-content);
+}
+
 html[data-theme] .mita-sidebar-toggle-active {
     background-color: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));
     color: var(--color-base-content);
