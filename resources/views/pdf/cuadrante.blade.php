@@ -23,25 +23,33 @@
         .franja { padding: 4pt; background: #f1f6fa; border-left: 2pt solid #256f92; }
         .nombre { font-weight: bold; }
         .horario { margin-top: 2pt; font-size: 8pt; }
+        .mensual .dia { padding: 3pt 5pt; font-size: 8pt; }
+        .mensual td { height: 22pt; padding: 3pt 5pt; }
+        .mensual .franja { padding: 2pt 3pt; font-size: 8pt; }
+        .mensual .horario { margin-top: 0; font-size: 7pt; }
     </style>
 </head>
 <body>
-@forelse ($semanas as $semana)
-    @php
-        $dias = $semana['dias'];
-        $desde = $dias->first()['fecha']->max($fechaInicio);
-        $hasta = $dias->last()['fecha']->min($fechaFin);
-        $filas = max(1, $dias->max(fn ($dia) => $dia['franjas']->count()));
-    @endphp
-    <table class="{{ $loop->first ? '' : 'pagina-nueva' }}">
+@forelse ($paginas as $pagina)
+    <table class="{{ $loop->first ? '' : 'pagina-nueva' }} {{ $mensual ? 'mensual' : '' }}">
         <thead>
             <tr>
                 <th colspan="7" class="encabezado">
-                    <p class="periodo">Cuadrante de personal &nbsp; / &nbsp; {{ $desde->format('d/m/Y') }} al {{ $hasta->format('d/m/Y') }}</p>
-                    <p class="titulo">{{ $semana['instalacion'] }}</p>
-                    <p>{{ $semana['proyecto'] }}</p>
+                    <p class="periodo">Cuadrante de personal &nbsp; / &nbsp; {{ $fechaInicio->format('d/m/Y') }} al {{ $fechaFin->format('d/m/Y') }}</p>
+                    <p class="titulo">{{ $pagina['instalacion'] }}</p>
+                    @if ($pagina['proyecto'])
+                        <p>{{ $pagina['proyecto'] }}</p>
+                    @endif
                 </th>
             </tr>
+            @if ($mensual)
+        </thead>
+            @endif
+        @foreach ($pagina['semanas'] as $dias)
+            @php $filas = max(1, $dias->max(fn ($dia) => $dia['franjas']->count())); @endphp
+            @if ($mensual)
+        <tbody>
+            @endif
             <tr>
                 @foreach ($dias as $dia)
                     @php $fecha = $dia['fecha']; @endphp
@@ -51,8 +59,10 @@
                     </th>
                 @endforeach
             </tr>
+            @unless ($mensual)
         </thead>
         <tbody>
+            @endunless
             @for ($fila = 0; $fila < $filas; $fila++)
                 <tr>
                     @foreach ($dias as $dia)
@@ -69,6 +79,7 @@
                 </tr>
             @endfor
         </tbody>
+        @endforeach
     </table>
 @empty
     <h1>Cuadrante de personal</h1>

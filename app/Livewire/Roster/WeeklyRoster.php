@@ -527,54 +527,50 @@ class WeeklyRoster extends Component
 
         [$fechaInicio, $fechaFin, $datosCuadrante] = $this->cuadranteVisible();
 
-        $grupos = $datosCuadrante['turnos']
-            ->groupBy(fn (Turno $turno) => $turno->instalacion_id.':'.$turno->proyecto_id)
+        $mensual = $this->viewMode === 'monthly';
+        $paginas = $datosCuadrante['turnos']
+            ->groupBy(fn (Turno $turno) => $mensual
+                ? (string) $turno->instalacion_id
+                : $turno->instalacion_id.':'.$turno->proyecto_id)
             ->sortBy(fn ($turnos) => [
                 $turnos->first()->instalacion?->nombre,
                 $turnos->first()->proyecto?->nombre,
             ])
-            ->values();
+            ->map(function ($turnos) use ($fechaInicio, $fechaFin, $mensual) {
+                $turnosPorDia = $turnos->groupBy(fn (Turno $turno) => $turno->fecha->toDateString());
+                $lunes = $fechaInicio->copy()->startOfWeek(Carbon::MONDAY);
+                $domingo = $fechaFin->copy()->endOfWeek(Carbon::SUNDAY);
+                $dias = collect();
 
-        $semanas = $grupos->flatMap(function ($turnos) {
-            $primero = $turnos->first();
+                for ($fecha = $lunes; $fecha->lte($domingo); $fecha = $fecha->copy()->addDay()) {
+                    $franjas = $turnosPorDia->get($fecha->toDateString(), collect())
+                        ->flatMap(function (Turno $turno) {
+                            $horario = $turno->hora_inicio->format('H:i').' – '.$turno->hora_fin->format('H:i');
 
-            return $turnos
-                ->groupBy(fn (Turno $turno) => $turno->fecha->copy()->startOfWeek(Carbon::MONDAY)->toDateString())
-                ->map(function ($turnosSemana, $lunes) use ($primero) {
-                    $inicioSemana = Carbon::parse($lunes);
-                    $turnosPorDia = $turnosSemana->groupBy(fn (Turno $turno) => $turno->fecha->toDateString());
-                    $dias = collect(range(0, 6))->map(function (int $offset) use ($inicioSemana, $turnosPorDia) {
-                        $fecha = $inicioSemana->copy()->addDays($offset);
-                        $franjas = $turnosPorDia->get($fecha->toDateString(), collect())
-                            ->flatMap(function (Turno $turno) {
-                                $horario = $turno->hora_inicio->format('H:i').' – '.$turno->hora_fin->format('H:i');
+                            if (! $turno->hora_inicio->isSameDay($turno->hora_fin)) {
+                                $horario .= ' (+1 día)';
+                            }
 
-                                if (! $turno->hora_inicio->isSameDay($turno->hora_fin)) {
-                                    $horario .= ' (+1 día)';
-                                }
+                            return $turno->asignacionesActivas
+                                ->filter(fn (Asignacion $asignacion) => $asignacion->empleado
+                                    && (! $this->empleadoId || (int) $asignacion->empleado_id === $this->empleadoId))
+                                ->map(fn (Asignacion $asignacion) => [
+                                    'nombre' => $asignacion->empleado->nombre_completo,
+                                    'horario' => $horario,
+                                ]);
+                        });
 
-                                return $turno->asignacionesActivas
-                                    ->filter(fn (Asignacion $asignacion) => $asignacion->empleado
-                                        && (! $this->empleadoId || (int) $asignacion->empleado_id === $this->empleadoId))
-                                    ->map(fn (Asignacion $asignacion) => [
-                                        'nombre' => $asignacion->empleado->nombre_completo,
-                                        'horario' => $horario,
-                                    ]);
-                            });
+                    $dias->push(compact('fecha', 'franjas'));
+                }
 
-                        return compact('fecha', 'franjas');
-                    });
+                return [
+                    'instalacion' => $turnos->first()->instalacion?->nombre ?? 'Sin instalación',
+                    'proyecto' => $mensual ? null : ($turnos->first()->proyecto?->nombre ?? 'Sin proyecto'),
+                    'semanas' => $dias->chunk(7)->map(fn ($semana) => $semana->values()),
+                ];
+            });
 
-                    return [
-                        'instalacion' => $primero->instalacion?->nombre ?? 'Sin instalación',
-                        'proyecto' => $primero->proyecto?->nombre ?? 'Sin proyecto',
-                        'dias' => $dias,
-                    ];
-                })
-                ->values();
-        });
-
-        $pdf = Pdf::loadView('pdf.cuadrante', compact('semanas', 'fechaInicio', 'fechaFin'))
+        $pdf = Pdf::loadView('pdf.cuadrante', compact('paginas', 'fechaInicio', 'fechaFin', 'mensual'))
             ->setPaper('a4', 'landscape');
 
         return response()->streamDownload(
