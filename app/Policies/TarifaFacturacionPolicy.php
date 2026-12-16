@@ -30,6 +30,11 @@ class TarifaFacturacionPolicy
         return $this->create($user);
     }
 
+    public function delete(User $user, TarifaFacturacion $tarifa): bool
+    {
+        return $this->update($user, $tarifa);
+    }
+
     public function view(
         User $user,
         TarifaFacturacion $tarifa

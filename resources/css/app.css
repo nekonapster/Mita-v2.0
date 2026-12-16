@@ -671,9 +671,6 @@ html.light .mita-badge-neutral {
 /* ========================================================
    BOTONES DE ACCIÓN EN TABLAS — TEMA CLARO
    ======================================================== */
-/* ========================================================
-   BOTONES DE ACCIÓN EN TABLAS — TEMA CLARO
-   ======================================================== */
 
 html.light :is(a, button).mita-btn-action {
     display: inline-flex;

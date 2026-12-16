@@ -186,6 +186,15 @@
 
                             @endcan
 
+                            @can('delete', $tarifa)
+                                <button type="button" wire:click="eliminar({{ $tarifa->id }})"
+                                    wire:confirm="¿Eliminar esta tarifa de facturación? Los informes que se vuelvan a generar usarán las tarifas vigentes que queden."
+                                    wire:loading.attr="disabled"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/40 text-rose-400 font-medium text-[11px] transition">
+                                    Eliminar
+                                </button>
+                            @endcan
+
                         </td>
 
                         @endcan

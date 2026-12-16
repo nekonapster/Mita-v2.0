@@ -121,6 +121,7 @@ class JornadaClosingService
             // Incorporarlas a la fotografía histórica del cierre.
             $datos['horas_planificadas'] = (float) $resumen['horas_planificadas'];
             $datos['horas_pendientes'] = (float) $resumen['horas_pendientes'];
+            $datos['detalle_diario'] = app(JornadaSemanalService::class)->detalleDiario($empleado, $semanaInicio);
 
             $id = DB::table('cierres_jornadas')->insertGetId([
                 'empleado_id' => $empleado->id,

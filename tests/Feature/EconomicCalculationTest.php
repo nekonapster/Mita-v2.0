@@ -955,6 +955,20 @@ class EconomicCalculationTest extends TestCase
 
     public function test_csv_jornadas_exporta_horas_validadas_y_diferencia_semanal(): void
     {
+        foreach ([
+            ['11:00', '12:00', \App\Models\Sustitucion::PAGO_EMPRESA],
+            ['17:00', '18:00', \App\Models\Sustitucion::PAGO_EMPRESA_DESCUENTO_HORAS],
+        ] as [$inicio, $fin, $modalidad]) {
+            $ausencia = \App\Models\Ausencia::create([
+                'empleado_id' => $this->empleado->id,
+                'tipo' => \App\Models\Ausencia::TIPO_PERMISO,
+                'estado' => \App\Models\Ausencia::ESTADO_APROBADA,
+                'fecha_hora_inicio' => Carbon::parse("2026-06-10 $inicio", 'Europe/Madrid')->utc(),
+                'fecha_hora_fin' => Carbon::parse("2026-06-10 $fin", 'Europe/Madrid')->utc(),
+            ]);
+            \App\Models\Sustitucion::create(['ausencia_id' => $ausencia->id, 'modalidad_pago' => $modalidad]);
+        }
+
         // Jornada contractual de 37 horas.
         Contrato::where('empleado_id', $this->empleado->id)
             ->update(['jornada_semanal_horas' => 37]);
@@ -1004,7 +1018,7 @@ class EconomicCalculationTest extends TestCase
             ->call('exportarCsv', '2026-06-08')
             ->assertFileDownloaded(
                 'jornadas-2026-06-08.csv',
-                $contenidoEsperado
+                $this->csvJornadasConDetalle($contenidoEsperado, [10 => '8,00', 11 => '7,50', 13 => '1,00', 14 => '1,00'], '-29,00', '1,00', '-1,00')
             );
     }
 
@@ -1330,7 +1344,7 @@ class EconomicCalculationTest extends TestCase
             ->call('exportarCsv', '2026-06-08')
             ->assertFileDownloaded(
                 'jornadas-2026-06-08.csv',
-                $contenidoEsperado
+                $this->csvJornadasConDetalle($contenidoEsperado, [10 => '8,00', 11 => '7,50'], '-32,00')
             );
         // La pantalla también debe conservar las 8 horas planificadas
         // cuando el turno original se modifica después del cierre.

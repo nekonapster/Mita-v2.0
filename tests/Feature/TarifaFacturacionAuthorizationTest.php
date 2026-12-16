@@ -129,24 +129,24 @@ class TarifaFacturacionAuthorizationTest extends TestCase
             Gate::forUser($usuario)->allows('update', $tarifa)
         );
     }
-    public function test_administrador_no_puede_eliminar_tarifas_de_facturacion(): void
+    public function test_administrador_puede_eliminar_tarifas_de_facturacion(): void
     {
         $usuario = $this->crearUsuarioConRol(Role::ADMIN);
 
         $tarifa = new TarifaFacturacion();
 
-        $this->assertFalse(
+        $this->assertTrue(
             Gate::forUser($usuario)->allows('delete', $tarifa)
         );
     }
 
-    public function test_contabilidad_no_puede_eliminar_tarifas_de_facturacion(): void
+    public function test_contabilidad_puede_eliminar_tarifas_de_facturacion(): void
     {
         $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
 
         $tarifa = new TarifaFacturacion();
 
-        $this->assertFalse(
+        $this->assertTrue(
             Gate::forUser($usuario)->allows('delete', $tarifa)
         );
     }
@@ -172,7 +172,7 @@ class TarifaFacturacionAuthorizationTest extends TestCase
             Gate::forUser($usuario)->allows('delete', $tarifa)
         );
     }
-    public function test_administrador_puede_gestionar_tarifas_pero_no_eliminarlas(): void
+    public function test_administrador_puede_eliminar_tarifas_solo_individualmente(): void
     {
         $usuario = $this->crearUsuarioConRol(Role::ADMIN);
 
@@ -196,7 +196,7 @@ class TarifaFacturacionAuthorizationTest extends TestCase
             $gate->allows('update', $tarifa)
         );
 
-        $this->assertFalse(
+        $this->assertTrue(
             $gate->allows('delete', $tarifa)
         );
 
@@ -256,7 +256,7 @@ class TarifaFacturacionAuthorizationTest extends TestCase
                 "Error en update para el rol {$rol}"
             );
 
-            $this->assertFalse(
+            $this->assertSame($permisos[3],
                 $gate->allows('delete', $tarifa),
                 "Error en delete para el rol {$rol}"
             );

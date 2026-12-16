@@ -53,7 +53,7 @@ class ServiceRateManagerTest extends TestCase
             ->test(ServiceRateManager::class)
             ->assertForbidden();
     }
-    public function test_contabilidad_puede_visualizar_las_tarifas_registradas(): void
+    public function test_contabilidad_puede_visualizar_y_eliminar_tarifas_rrhh_solo_visualiza(): void
     {
         $usuario = $this->crearUsuarioConRol(Role::ACCOUNTANT);
 
@@ -72,7 +72,7 @@ class ServiceRateManagerTest extends TestCase
             'activo' => true,
         ]);
 
-        \App\Models\TarifaFacturacion::create([
+        $tarifa = \App\Models\TarifaFacturacion::create([
             'proyecto_id' => $proyecto->id,
             'actividad_id' => $actividad->id,
             'precio_hora' => 22.50,
@@ -88,6 +88,22 @@ class ServiceRateManagerTest extends TestCase
             ->assertSee('Socorrismo acuático')
             ->assertSee('22,50')
             ->assertSee('Horas reales');
+
+        Livewire::actingAs($this->crearUsuarioConRol(Role::RRHH))
+            ->test(ServiceRateManager::class)
+            ->assertDontSee('Eliminar')
+            ->call('eliminar', $tarifa->id)
+            ->assertForbidden();
+
+        $this->assertModelExists($tarifa);
+
+        Livewire::actingAs($usuario)
+            ->test(ServiceRateManager::class)
+            ->assertSee('Eliminar')
+            ->call('eliminar', $tarifa->id)
+            ->assertHasNoErrors();
+
+        $this->assertModelMissing($tarifa);
     }
     public function test_puede_filtrar_tarifas_por_proyecto(): void
     {
@@ -808,7 +824,7 @@ public function test_las_acciones_visibles_respetan_los_permisos_del_usuario(): 
         ->assertSee('Nueva tarifa')
         ->assertSee('Editar')
         ->assertSee('22,50')
-        ->assertDontSee('Eliminar');
+        ->assertSee('Eliminar');
 
     Livewire::actingAs($rrhh)
         ->test(ServiceRateManager::class)

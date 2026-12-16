@@ -215,7 +215,7 @@ class JornadasAccessTest extends TestCase
             ->call('exportarCsv', '2026-06-08')
             ->assertFileDownloaded(
                 'jornadas-2026-06-08.csv',
-                $contenidoEsperado
+                $this->csvJornadasConDetalle($contenidoEsperado)
             );
     }
 
@@ -280,7 +280,7 @@ class JornadasAccessTest extends TestCase
             ->call('exportarCsv', '2026-06-08')
             ->assertFileDownloaded(
                 'jornadas-2026-06-08.csv',
-                $contenidoEsperado
+                $this->csvJornadasConDetalle($contenidoEsperado)
             );
     }
 
@@ -535,7 +535,7 @@ class JornadasAccessTest extends TestCase
             ->call('exportarCsv', '2026-06-08')
             ->assertFileDownloaded(
                 'jornadas-2026-06-08.csv',
-                $contenidoEsperado
+                $this->csvJornadasConDetalle($contenidoEsperado, [], '-25,00')
             );
     }
 }

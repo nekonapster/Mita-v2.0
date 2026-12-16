@@ -178,6 +178,17 @@ class ServiceRateManager extends Component
         session()->flash('success', $mensaje);
     }
 
+    public function eliminar(int $id): void
+    {
+        $tarifa = TarifaFacturacion::findOrFail($id);
+        Gate::authorize('delete', $tarifa);
+
+        $tarifa->delete();
+        $this->resetPage();
+
+        session()->flash('success', 'Tarifa de facturación eliminada correctamente.');
+    }
+
     public function cerrarModal(): void
     {
         $this->modalOpen = false;

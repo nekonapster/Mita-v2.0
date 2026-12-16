@@ -11,13 +11,50 @@
             </p>
         </div>
 
-        <button wire:click="abrirModalCrear"
-            class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition flex items-center gap-1.5 shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-            </svg>
-            Nuevo Empleado
-        </button>
+        <div x-data class="flex flex-wrap items-center gap-2">
+            @can('create', \App\Models\Empleado::class)
+            <button type="button" x-on:click="$refs.employeeImportDialog.showModal()"
+                class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white transition">
+                Importar empleados
+            </button>
+            <dialog x-ref="employeeImportDialog" wire:ignore.self aria-labelledby="employee-import-title"
+                x-on:close="$refs.employeeImportFile.value = ''"
+                class="m-auto w-11/12 max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-xs text-slate-300 shadow-2xl backdrop:bg-slate-950/80">
+                <h3 id="employee-import-title" class="mb-4 text-base font-bold text-white">Importar empleados</h3>
+
+                <form method="dialog" class="space-y-4">
+                    <div class="space-y-2">
+                        <label for="employee-import-file" class="block font-medium text-slate-300">Archivo Excel (.xlsx)</label>
+                        <input id="employee-import-file" x-ref="employeeImportFile" type="file" accept=".xlsx" autofocus
+                            aria-describedby="employee-import-columns"
+                            class="block w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1 file:text-slate-100">
+                        <p id="employee-import-columns" class="text-slate-400">
+                            Columnas del Excel: nombre, apellidos, DNI/NIE, teléfono y correo electrónico.
+                        </p>
+                        <p class="text-slate-400">El procesamiento del archivo está pendiente.</p>
+                    </div>
+                    <div class="flex items-center justify-end gap-3">
+                        <button type="submit"
+                            class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+                            Cancelar
+                        </button>
+                        <button type="button" disabled
+                            class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold opacity-50 cursor-not-allowed">
+                            Importar
+                        </button>
+                    </div>
+                </form>
+            </dialog>
+            @endcan
+
+            <button type="button" wire:click="abrirModalCrear"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition flex items-center gap-1.5 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                Nuevo Empleado
+            </button>
+        </div>
     </div>
 
     @if($feedbackMessage)

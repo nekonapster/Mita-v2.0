@@ -29,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
             array $arguments
         ) {
             if (
-                in_array($ability, ['delete', 'deleteAny', 'forceDelete', 'forceDeleteAny'], true)
+                in_array($ability, ['deleteAny', 'forceDelete', 'forceDeleteAny'], true)
                 && (
                     ($arguments[0] ?? null) instanceof \App\Models\TarifaFacturacion
                     || ($arguments[0] ?? null) === \App\Models\TarifaFacturacion::class

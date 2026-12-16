@@ -64,6 +64,7 @@ class JornadasIndex extends Component
                 'Diferencia semanal',
                 'Bolsa acumulada',
                 'Estado',
+                ...$this->columnasDetalleDiario(),
             ], ';');
 
             $numero = static function (float $valor): string {
@@ -98,6 +99,19 @@ class JornadasIndex extends Component
                     $nombre = "'" . $nombre;
                 }
 
+                $detalle = $cerrada
+                    ? ($computo['detalle_diario'] ?? null)
+                    : $jornadas->detalleDiario($empleado, $lunes);
+                $columnasDiarias = array_fill(0, 35, '');
+                if ($detalle !== null) {
+                    $columnasDiarias = [];
+                    foreach ($detalle as $dia) {
+                        foreach ($dia as $valor) {
+                            $columnasDiarias[] = $numero($valor);
+                        }
+                    }
+                }
+
                 fputcsv($salida, [
                     $nombre,
                     $lunes,
@@ -116,6 +130,11 @@ class JornadasIndex extends Component
                     $numero((float) $computo['diferencia_semanal']),
                     'Pendiente de apertura',
                     $cerrada ? 'Cerrada' : 'Provisional',
+                    ...$columnasDiarias,
+                    $numero((float) ($cerrada ? $computo['horas_planificadas'] : $resumen['horas_planificadas'])
+                        - (float) $computo['jornada_contractual']),
+                    $detalle === null ? '' : $numero(array_sum(array_column($detalle, 'horas_retribuidas'))),
+                    $detalle === null ? '' : $numero(-array_sum(array_column($detalle, 'descuento_bolsa'))),
                 ], ';');
             }
 
@@ -123,6 +142,18 @@ class JornadasIndex extends Component
         }, "jornadas-{$lunes}.csv", [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    private function columnasDetalleDiario(): array
+    {
+        $columnas = [];
+        foreach (['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as $dia) {
+            foreach (['planificadas', 'validadas', 'pendientes', 'ausencia retribuida sin descuento', 'descuento de bolsa'] as $concepto) {
+                $columnas[] = "$dia $concepto";
+            }
+        }
+
+        return [...$columnas, 'Planificación menos contrato', 'Total ausencia retribuida sin descuento', 'Movimiento de bolsa por incidencias'];
     }
 
     public function cerrarSemana(int $empleadoId, string $semana): void
