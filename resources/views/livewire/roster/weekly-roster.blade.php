@@ -381,7 +381,7 @@
                 <span class="text-emerald-400 block">✓ {{ $cubiertosDia }} cubiertos</span>
                 @endif
                 @if($sinCubrirDia > 0)
-                <span class="text-rose-400 block font-bold">✕ {{ $sinCubrirDia }} sin cubrir</span>
+                <span class="mita-badge-danger inline-flex w-fit items-center rounded-md border border-rose-500/40 bg-rose-500/20 px-2 py-0.5 text-xs font-bold text-rose-300">✕ {{ $sinCubrirDia }} sin cubrir</span>
                 @endif
                 @if($conflictosDia > 0)
                 <span class="text-purple-400 block font-bold">⚠ {{ $conflictosDia }} conflictos</span>
