@@ -39,6 +39,7 @@ class CostRateManager extends Component
         $this->categoria_id = Categoria::first()?->id;
         $this->fecha_inicio = now()->toDateString();
         $this->coste_hora = 15.0;
+        $this->resetValidation();
         $this->modalOpen = true;
     }
 
@@ -53,6 +54,7 @@ class CostRateManager extends Component
         $this->fecha_inicio = $tarifa->fecha_inicio->toDateString();
         $this->fecha_fin = $tarifa->fecha_fin ? $tarifa->fecha_fin->toDateString() : '';
         $this->observaciones = $tarifa->observaciones ?? '';
+        $this->resetValidation();
         $this->modalOpen = true;
     }
 
@@ -78,6 +80,8 @@ class CostRateManager extends Component
             'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
             'observaciones' => 'nullable|string|max:500',
         ], [
+            'categoria_id.required_if' => 'Seleccioná una categoría profesional.',
+            'empleado_id.required_if' => 'Seleccioná un empleado.',
             'fecha_fin.after_or_equal' => 'La fecha de fin de vigencia no puede ser anterior a la de inicio.',
         ]);
         $existeConflicto = app(

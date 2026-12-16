@@ -983,6 +983,34 @@ class RouteAndUserManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_puede_cambiar_coste_por_empleado_a_coste_por_categoria(): void
+    {
+        $tarifa = \App\Models\TarifaCoste::create([
+            'empleado_id' => $this->empleado->id,
+            'coste_hora' => 25,
+            'fecha_inicio' => '2028-01-01',
+        ]);
+
+        Livewire::actingAs($this->admin)
+            ->test(\App\Livewire\Economics\CostRateManager::class)
+            ->call('abrirModalEditar', $tarifa->id)
+            ->set('tipoAsignacion', 'categoria')
+            ->assertSee('Seleccioná una categoría')
+            ->call('guardar')
+            ->assertHasErrors(['categoria_id' => 'required_if'])
+            ->assertSee('Seleccioná una categoría profesional.')
+            ->set('categoria_id', $this->empleado->categoria_id)
+            ->call('guardar')
+            ->assertHasNoErrors()
+            ->assertSet('modalOpen', false);
+
+        $this->assertDatabaseHas('tarifas_coste', [
+            'id' => $tarifa->id,
+            'empleado_id' => null,
+            'categoria_id' => $this->empleado->categoria_id,
+        ]);
+    }
+
     public function test_employee_cannot_create_cost_rate_from_economics(): void
     {
         $totalAntes = \App\Models\TarifaCoste::count();

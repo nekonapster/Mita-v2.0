@@ -147,6 +147,13 @@
                 </h3>
 
                 <form wire:submit="guardar" class="space-y-4">
+                    @if ($errors->any())
+                        <ul role="alert" class="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
                     <div>
                         <label class="block text-slate-300 font-medium mb-1">Ámbito de la Tarifa *</label>
                         <div class="grid grid-cols-2 gap-2">
@@ -164,8 +171,9 @@
                     @if($tipoAsignacion === 'categoria')
                         <div>
                             <label class="block text-slate-300 font-medium mb-1">Categoría Profesional *</label>
-                            <select wire:model="categoria_id" required
+                            <select wire:key="coste-categoria" wire:model="categoria_id" required
                                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
+                                <option value="">Seleccioná una categoría</option>
                                 @foreach($categorias as $c)
                                     <option value="{{ $c->id }}">{{ $c->nombre }} ({{ $c->codigo }})</option>
                                 @endforeach
@@ -174,7 +182,7 @@
                     @else
                         <div>
                             <label class="block text-slate-300 font-medium mb-1">Empleado *</label>
-                            <select wire:model="empleado_id" required
+                            <select wire:key="coste-empleado" wire:model="empleado_id" required
                                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
                                 <option value="">Selecciona empleado...</option>
                                 @foreach($empleados as $e)
@@ -200,7 +208,6 @@
                             <label class="block text-slate-300 font-medium mb-1">Vigencia Hasta (Opcional)</label>
                             <input type="date" wire:model="fecha_fin"
                                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
-                            @error('fecha_fin') <span class="text-rose-400 text-[10px]">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
