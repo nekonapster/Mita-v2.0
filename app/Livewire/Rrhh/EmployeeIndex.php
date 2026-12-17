@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 class EmployeeIndex extends Component
 {
     use WithPagination;
+    use \Livewire\WithFileUploads;
 
     public string $search = '';
     public string $categoriaFiltro = '';
@@ -52,6 +53,40 @@ class EmployeeIndex extends Component
             'activo' => 'boolean',
             'observaciones' => 'nullable|string|max:1000',
         ];
+    }
+
+    public bool $modalImportarOpen = false;
+    public $archivoEmpleados = null;
+    public array $erroresImportacion = [];
+
+    public function abrirImportacion(): void
+    {
+        Gate::authorize('create', Empleado::class);
+        $this->reset(['archivoEmpleados', 'erroresImportacion']);
+        $this->resetValidation('archivoEmpleados');
+        $this->modalImportarOpen = true;
+    }
+
+    public function importarEmpleados(): void
+    {
+        Gate::authorize('create', Empleado::class);
+        $this->validate(['archivoEmpleados' => 'required|file|mimes:xlsx|max:5120']);
+        $this->feedbackMessage = null;
+
+        try {
+            $resultado = app(\App\Services\EmployeeBatchImport::class)->importar($this->archivoEmpleados->getRealPath());
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('archivoEmpleados', $e->getMessage());
+
+            return;
+        }
+
+        $this->erroresImportacion = $resultado['errores'];
+        $invalidos = count($this->erroresImportacion);
+        $this->feedbackMessage = "{$resultado['importados']} importados · {$resultado['omitidos']} existentes omitidos · {$invalidos} filas inválidas.";
+        $this->reset('archivoEmpleados');
+        $this->modalImportarOpen = false;
+        $this->resetPage();
     }
 
     public function updatingSearch(): void

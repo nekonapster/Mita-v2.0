@@ -13,38 +13,36 @@
 
         <div x-data class="flex flex-wrap items-center gap-2">
             @can('create', \App\Models\Empleado::class)
-            <button type="button" x-on:click="$refs.employeeImportDialog.showModal()"
+            <button type="button" wire:click="abrirImportacion"
                 class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white transition">
                 Importar empleados
             </button>
-            <dialog x-ref="employeeImportDialog" wire:ignore.self aria-labelledby="employee-import-title"
-                x-on:close="$refs.employeeImportFile.value = ''"
-                class="m-auto w-11/12 max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-xs text-slate-300 shadow-2xl backdrop:bg-slate-950/80">
-                <h3 id="employee-import-title" class="mb-4 text-base font-bold text-white">Importar empleados</h3>
+            @if ($modalImportarOpen)
+            <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
+                <div role="dialog" aria-modal="true" aria-labelledby="employee-import-title"
+                    class="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-xs text-slate-300">
+                    <h3 id="employee-import-title" class="mb-4 text-base font-bold text-white">Importar empleados</h3>
 
-                <form method="dialog" class="space-y-4">
-                    <div class="space-y-2">
-                        <label for="employee-import-file" class="block font-medium text-slate-300">Archivo Excel (.xlsx)</label>
-                        <input id="employee-import-file" x-ref="employeeImportFile" type="file" accept=".xlsx" autofocus
-                            aria-describedby="employee-import-columns"
-                            class="block w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1 file:text-slate-100">
-                        <p id="employee-import-columns" class="text-slate-400">
-                            Columnas del Excel: nombre, apellidos, DNI/NIE, teléfono y correo electrónico.
-                        </p>
-                        <p class="text-slate-400">El procesamiento del archivo está pendiente.</p>
-                    </div>
-                    <div class="flex items-center justify-end gap-3">
-                        <button type="submit"
-                            class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
-                            Cancelar
-                        </button>
-                        <button type="button" disabled
-                            class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold opacity-50 cursor-not-allowed">
-                            Importar
-                        </button>
-                    </div>
-                </form>
-            </dialog>
+                    <form wire:submit="importarEmpleados" class="space-y-4">
+                        <div class="space-y-2">
+                            <label for="employee-import-file" class="block font-medium">Archivo Excel (.xlsx)</label>
+                            <input id="employee-import-file" wire:model="archivoEmpleados" type="file" accept=".xlsx" required
+                                class="block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+                            <p>Primera hoja con encabezados Nombre, Apellidos, DNI/NIE, Teléfono y Correo electrónico. Las fichas se crean sin categoría profesional.</p>
+                            @error('archivoEmpleados')
+                                <p role="alert" class="text-rose-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <div class="flex items-center justify-end gap-3">
+                            <button type="button" wire:click="$set('modalImportarOpen', false)"
+                                class="rounded-xl px-4 py-2 text-slate-300 hover:bg-slate-800">Cancelar</button>
+                            <button type="submit" wire:loading.attr="disabled" wire:target="archivoEmpleados,importarEmpleados"
+                                class="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">Importar</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            @endif
             @endcan
 
             <button type="button" wire:click="abrirModalCrear"
@@ -56,6 +54,17 @@
             </button>
         </div>
     </div>
+
+    @if($erroresImportacion)
+        <details class="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-400">
+            <summary>Ver filas inválidas del Excel ({{ count($erroresImportacion) }})</summary>
+            <ul class="mt-2 max-h-48 overflow-auto">
+                @foreach($erroresImportacion as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </details>
+    @endif
 
     @if($feedbackMessage)
     <div
@@ -141,7 +150,7 @@
                             <span title="{{ $emp->categoria?->nombre ?? 'Sin categoría' }}" class="inline-flex items-center rounded-lg
                bg-indigo-500/10 border border-indigo-500/30
                px-2 py-1 text-[10px] font-bold text-indigo-300 uppercase">
-                                {{ $emp->categoria?->codigo ?? '—' }}
+                                {{ $emp->categoria?->codigo ?? 'Sin categoría' }}
                             </span>
                         </td>
                         {{-- Categorías habilitadas --}}
@@ -259,6 +268,7 @@
                         <label class="block text-slate-300 font-medium mb-1">Categoría Profesional *</label>
                         <select wire:model="categoria_id" required
                             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
+                            <option value="">Seleccioná una categoría</option>
                             @foreach($categorias as $cat)
                             <option value="{{ $cat->id }}">{{ $cat->nombre }} ({{ $cat->codigo }})</option>
                             @endforeach
