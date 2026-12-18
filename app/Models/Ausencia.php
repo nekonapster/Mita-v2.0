@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Ausencia extends Model
 {
@@ -49,6 +50,16 @@ class Ausencia extends Model
     public function aprobador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'aprobado_por');
+    }
+
+    public function sustituciones(): HasMany
+    {
+        return $this->hasMany(Sustitucion::class);
+    }
+
+    public function sustitutos(): \Illuminate\Support\Collection
+    {
+        return $this->sustituciones->flatMap->tramos->pluck('empleado')->filter()->unique('id');
     }
 
     public function isAprobada(): bool

@@ -11,6 +11,17 @@
                 asignados.
             </p>
         </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @if(auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh', 'planner']))
+                <button type="button" wire:click="exportarPdf" wire:loading.attr="disabled" wire:target="exportarPdf"
+                    class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition disabled:opacity-50">
+                    Imprimir PDF
+                </button>
+                <button type="button" wire:click="exportarExcel" wire:loading.attr="disabled" wire:target="exportarExcel"
+                    class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition disabled:opacity-50">
+                    Exportar Excel
+                </button>
+            @endif
         @if(auth()->user()?->isAdmin() || auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']))
         <button wire:click="abrirModalCrear"
             class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-md transition flex items-center gap-1.5 shrink-0">
@@ -20,6 +31,7 @@
             Registrar Ausencia
         </button>
         @endif
+        </div>
     </div>
 
     @if ($feedbackMessage)
@@ -100,6 +112,7 @@
                         <th class="px-5 py-3.5">Tipo</th>
                         <th class="px-5 py-3.5">Período (Inicio - Fin)</th>
                         <th class="px-5 py-3.5">Observaciones / Motivo</th>
+                        <th class="px-5 py-3.5">Sustituye</th>
                         <th class="px-5 py-3.5">Estado</th>
                         <th class="px-5 py-3.5 text-right">Acciones</th>
                     </tr>
@@ -126,6 +139,13 @@
                         </td>
                         <td class="px-5 py-3.5 text-slate-400 max-w-xs truncate">
                             {{ $a->observaciones ?: '—' }}
+                        </td>
+                        <td class="px-5 py-3.5">
+                            @forelse($a->sustitutos() as $sustituto)
+                                <span class="block font-medium text-white">{{ $sustituto->nombre_completo }}</span>
+                            @empty
+                                <span class="text-slate-400">—</span>
+                            @endforelse
                         </td>
                         <td class="px-5 py-3.5">
                             @if($a->estado === 'aprobada')
@@ -178,7 +198,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-5 py-8 text-center text-slate-400">
+                        <td colspan="7" class="px-5 py-8 text-center text-slate-400">
                             No se encontraron registros de ausencia.
                         </td>
                     </tr>

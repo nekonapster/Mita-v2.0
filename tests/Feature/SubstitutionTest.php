@@ -76,6 +76,23 @@ class SubstitutionTest extends TestCase
             'fin' => Carbon::parse('2026-11-25 15:00', 'Europe/Madrid'),
         ]);
 
+        $rrhh = User::factory()->create();
+        $rrhh->roles()->attach(Role::firstOrCreate(
+            ['name' => Role::RRHH],
+            ['display_name' => 'Recursos Humanos']
+        )->id);
+
+        Livewire::actingAs($rrhh)
+            ->test(\App\Livewire\Rrhh\AbsenceIndex::class)
+            ->assertSee('Sustituye')
+            ->assertSeeHtml('<span class="block font-medium text-white">David Martín</span>')
+            ->assertSeeHtml('<span class="block font-medium text-white">Elena Navarro</span>')
+            ->set('empleadoFiltro', $ausente->id)
+            ->call('exportarPdf')
+            ->assertFileDownloaded('ausencias-' . now()->format('Y-m-d') . '.pdf')
+            ->call('exportarExcel')
+            ->assertFileDownloaded('ausencias-' . now()->format('Y-m-d') . '.xlsx');
+
         $this->assertCount(2, $sustitucion->tramos);
 
         $this->assertEqualsCanonicalizing(
