@@ -21,7 +21,7 @@
     </div>
 
     @if($feedbackMessage)
-    <div
+    <div role="alert"
         class="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs flex items-center justify-between">
         <span>✓ {{ $feedbackMessage }}</span>
         <button wire:click="$set('feedbackMessage', null)" class="text-emerald-400 hover:text-white">✕</button>
@@ -29,7 +29,7 @@
     @endif
 
     @if($feedbackError)
-    <div
+    <div role="alert"
         class="p-3 bg-rose-500/15 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center justify-between">
         <span>⚠ {{ $feedbackError }}</span>
         <button wire:click="$set('feedbackError', null)" class="text-rose-400 hover:text-white">✕</button>

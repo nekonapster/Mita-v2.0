@@ -2,7 +2,7 @@
 
 @plugin "daisyui" {
     themes: all;
-    include: select;
+    include: select, alert;
     exclude: themecontroller;
     prefix: "dui-";
 }
@@ -740,4 +740,8 @@ html.light .mita-btn-action svg {
     width: 15px;
     height: 15px;
     color: inherit !important;
+}
+
+[data-alert-expired] {
+    display: none !important;
 }

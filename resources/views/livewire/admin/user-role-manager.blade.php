@@ -24,7 +24,7 @@
 
     <!-- Alerta de Error Específico -->
     @if ($feedbackError)
-        <div
+        <div role="alert"
             class="p-3 bg-rose-500/15 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

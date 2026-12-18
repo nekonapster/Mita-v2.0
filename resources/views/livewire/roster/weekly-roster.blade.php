@@ -32,11 +32,17 @@
         </button>
     </div>
 
-    @error('proyectoId')
-    <p class="text-sm text-rose-400 mb-3">
-        {{ $message }}
-    </p>
-    @enderror
+    @foreach (['proyectoId', 'instalacionId'] as $campo)
+        @error($campo)
+            <div role="alert" class="dui-alert dui-alert-error text-sm mb-3">
+                <svg aria-hidden="true" class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M10 10l4 4m0-4-4 4"/><circle cx="12" cy="12" r="9" stroke-width="2"/>
+                </svg>
+                <span>{{ $message }}</span>
+            </div>
+        @enderror
+    @endforeach
     @endif
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -542,7 +548,7 @@
                 </span>
 
                 @if(!empty($erroresValidacion))
-                <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 space-y-1">
+                <div role="alert" class="dui-alert dui-alert-error block space-y-1">
                     <span class="font-bold block">No se pudo realizar la asignación:</span>
                     <ul class="list-disc list-inside text-[11px] space-y-0.5">
                         @foreach($erroresValidacion as $err)
@@ -554,17 +560,17 @@
 
                 {{-- Confirmación de exceso de jornada semanal --}}
                 @if($confirmacionExcesoPendiente && $advertenciaExceso)
-                <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-3">
+                <div role="alert" data-alert-persist class="dui-alert dui-alert-warning block space-y-3">
 
-                    <p class="text-amber-300 font-bold text-sm">
+                    <p class="font-bold text-sm">
                         ⚠ Exceso de jornada semanal
                     </p>
 
-                    <p class="text-amber-100 text-xs">
+                    <p class="text-xs">
                         {{ $advertenciaExceso }}
                     </p>
 
-                    <p class="text-amber-200/80 text-xs">
+                    <p class="text-xs">
                         Esta asignación supera la jornada contratada.
                         ¿Querés autorizarla expresamente?
                     </p>

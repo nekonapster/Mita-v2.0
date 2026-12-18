@@ -23,7 +23,7 @@
     </div>
 
     @if ($feedbackMessage)
-    <div
+    <div role="alert"
         class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs flex items-center justify-between">
         <span>{{ $feedbackMessage }}</span>
         <button wire:click="$set('feedbackMessage', null)"
@@ -32,7 +32,7 @@
     @endif
 
     @if ($feedbackError)
-    <div
+    <div role="alert"
         class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs flex items-center justify-between">
         <span>{{ $feedbackError }}</span>
         <button wire:click="$set('feedbackError', null)"
@@ -41,13 +41,13 @@
     @endif
 
     @if (session()->has('warning'))
-    <div class="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 text-xs">
+    <div role="alert" class="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 text-xs">
         {{ session('warning') }}
     </div>
     @endif
 
     @if (session()->has('success'))
-    <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs">
+    <div role="alert" class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs">
         {{ session('success') }}
     </div>
     @endif

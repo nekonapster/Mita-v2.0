@@ -39,7 +39,7 @@
 
     <!-- Mensaje de confirmación -->
     @if (session()->has('success'))
-    <div role="status" class="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs">
+    <div role="alert" role="status" class="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs">
 
         ✓ {{ session('success') }}
 

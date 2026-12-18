@@ -5,7 +5,7 @@
     </div>
 
     @if (session('status'))
-    <div class="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
+    <div role="alert" class="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
         {{ session('status') }}
     </div>
     @endif

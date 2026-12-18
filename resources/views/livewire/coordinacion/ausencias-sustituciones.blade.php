@@ -198,7 +198,7 @@
             @endif
 
             @if (session()->has('sustitucion_guardada'))
-            <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-300"
+            <div role="alert" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-300"
                 role="status">
                 {{ session('sustitucion_guardada') }}
             </div>

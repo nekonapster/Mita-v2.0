@@ -21,21 +21,21 @@
     </div>
 
     @if ($feedbackMessage)
-        <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs flex items-center justify-between">
+        <div role="alert" class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs flex items-center justify-between">
             <span>{{ $feedbackMessage }}</span>
             <button wire:click="$set('feedbackMessage', null)" class="text-emerald-400 hover:text-emerald-300 font-bold ml-2">✕</button>
         </div>
     @endif
 
     @if ($feedbackError)
-        <div class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs flex items-center justify-between">
+        <div role="alert" class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs flex items-center justify-between">
             <span>{{ $feedbackError }}</span>
             <button wire:click="$set('feedbackError', null)" class="text-rose-400 hover:text-rose-300 font-bold ml-2">✕</button>
         </div>
     @endif
 
     @if (session()->has('success'))
-        <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs">
+        <div role="alert" class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs">
             {{ session('success') }}
         </div>
     @endif
