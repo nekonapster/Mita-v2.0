@@ -274,7 +274,7 @@
             <div class="p-2 space-y-2 flex-1 overflow-y-auto">
                 @forelse($turnosDia as $t)
                 @php
-                $estadoCob = $t->estadoCobertura();
+                $estadoCob = $t->estadoCoberturaCuadrante();
                 $bordeColor = match($estadoCob) {
                 'cubierto' => 'border-emerald-500/40 bg-emerald-950/10',
                 'parcialmente_cubierto' => 'border-amber-500/40 bg-amber-950/10',
@@ -334,14 +334,20 @@
 
                     <!-- Empleados Asignados -->
                     <div class="pt-1 border-t border-slate-800/60 space-y-1">
-                        @forelse($t->asignacionesActivas as $asig)
-                        <div
-                            class="flex items-center justify-between text-[10px] {{ $asig->tiene_conflicto ? 'text-purple-300 font-bold' : 'text-slate-300' }}">
-                            <span class="truncate">
-                                {{ $asig->tiene_conflicto ? '⚠ ' : '• ' }}{{ $asig->empleado->nombre_completo }}
-                            </span>
-                            @if($asig->tiene_conflicto)
-                            <span class="text-[9px] text-purple-400">Conflicto</span>
+                        @php
+                        $personalCuadrante = $t->personalCuadrante();
+                        @endphp
+                        @forelse($personalCuadrante as $franja)
+                        <div class="text-[10px] {{ $franja['conflicto'] ? 'text-purple-300 font-bold' : 'text-slate-300' }}">
+                            <span>{{ $franja['conflicto'] ? '⚠ ' : '• ' }}{{ $franja['nombre'] }}</span>
+                            @if($franja['sustituto'])
+                                <span class="text-emerald-400 font-semibold"> · Sustituye</span>
+                            @endif
+                            @if($franja['sustituto'] || $franja['conflicto'] || $personalCuadrante->where('asignacion_id', $franja['asignacion_id'])->count() > 1)
+                                <span class="block text-slate-400">{{ $franja['horario'] }}</span>
+                            @endif
+                            @if($franja['conflicto'])
+                                <span class="text-[9px] text-purple-400">Conflicto</span>
                             @endif
                         </div>
                         @empty
@@ -370,10 +376,10 @@
         @php
         $fechaStr = $dia->toDateString();
         $turnosDia = $turnosPorFecha->get($fechaStr, collect());
-        $cubiertosDia = $turnosDia->filter(fn($t) => $t->estadoCobertura() === 'cubierto')->count();
-        $parcialesDia = $turnosDia->filter(fn($t) => $t->estadoCobertura() === 'parcialmente_cubierto')->count();
-        $sinCubrirDia = $turnosDia->filter(fn($t) => $t->estadoCobertura() === 'sin_cubrir')->count();
-        $conflictosDia = $turnosDia->filter(fn($t) => $t->estadoCobertura() === 'con_conflicto')->count();
+        $cubiertosDia = $turnosDia->filter(fn($t) => $t->estadoCoberturaCuadrante() === 'cubierto')->count();
+        $parcialesDia = $turnosDia->filter(fn($t) => $t->estadoCoberturaCuadrante() === 'parcialmente_cubierto')->count();
+        $sinCubrirDia = $turnosDia->filter(fn($t) => $t->estadoCoberturaCuadrante() === 'sin_cubrir')->count();
+        $conflictosDia = $turnosDia->filter(fn($t) => $t->estadoCoberturaCuadrante() === 'con_conflicto')->count();
         @endphp
         <div class="p-3 bg-slate-900/70 border border-slate-800 rounded-xl text-xs space-y-1">
             <div class="flex items-center justify-between">
@@ -418,6 +424,11 @@
                                 {{ ucfirst($t->estado) }}
                             </span>
                         </span>
+                        @foreach($t->personalCuadrante() as $franja)
+                            @if($franja['sustituto'] || $franja['conflicto'])
+                                <span class="block text-[10px] {{ $franja['conflicto'] ? 'text-rose-400' : 'text-emerald-400' }}">{{ $franja['nombre'] }} · {{ $franja['horario'] }}{{ $franja['sustituto'] ? ' (Sustituye)' : '' }}</span>
+                            @endif
+                        @endforeach
                     </button>
                     @endforeach
                 </div>
@@ -479,10 +490,10 @@
                         {{ $turnoSeleccionado->plazasAsignadas() }} de {{ $turnoSeleccionado->plazas_necesarias }}
                     </strong>
                     <span class="text-[10px] font-semibold block
-                            @if($turnoSeleccionado->estadoCobertura() === 'cubierto') text-emerald-400
-                            @elseif($turnoSeleccionado->estadoCobertura() === 'sin_cubrir') text-rose-400
+                            @if($turnoSeleccionado->estadoCoberturaCuadrante() === 'cubierto') text-emerald-400
+                            @elseif($turnoSeleccionado->estadoCoberturaCuadrante() === 'sin_cubrir') text-rose-400
                             @else text-amber-400 @endif">
-                        {{ ucfirst(str_replace('_', ' ', $turnoSeleccionado->estadoCobertura())) }}
+                        {{ ucfirst(str_replace('_', ' ', $turnoSeleccionado->estadoCoberturaCuadrante())) }}
                     </span>
                 </div>
             </div>
@@ -509,8 +520,13 @@
             <!-- Empleados Actualmente Asignados -->
             <div class="space-y-2">
                 <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                    Empleados Asignados
+                    Asignaciones originales
                 </span>
+                @foreach($turnoSeleccionado->personalCuadrante()->where('sustituto', true) as $franja)
+                    <div class="rounded-lg border border-emerald-500/30 p-2 text-xs text-emerald-400">
+                        {{ $franja['nombre'] }} · {{ $franja['horario'] }} · Sustitución aprobada
+                    </div>
+                @endforeach
                 @if($turnoSeleccionado->asignacionesActivas->isEmpty())
                 <p class="text-rose-400 italic py-2">No hay ningún empleado asignado a este turno.</p>
                 @else

@@ -64,15 +64,15 @@ class ShiftAssignmentValidator
             ->where('estado', Ausencia::ESTADO_APROBADA)
             ->where(function ($query) use ($turnoInicio, $turnoFin) {
                 // Solapamiento: inicio_ausencia < fin_turno Y fin_ausencia > inicio_turno
-                $query->where('fecha_hora_inicio', '<', $turnoFin)
-                    ->where('fecha_hora_fin', '>', $turnoInicio);
+                $query->where('fecha_hora_inicio', '<', Carbon::parse($turnoFin->toDateTimeString(), 'Europe/Madrid')->utc())
+                    ->where('fecha_hora_fin', '>', Carbon::parse($turnoInicio->toDateTimeString(), 'Europe/Madrid')->utc());
             })
             ->first();
 
         if ($ausenciaEnConflicto) {
             $tipo = ucfirst($ausenciaEnConflicto->tipo);
-            $desde = Carbon::parse($ausenciaEnConflicto->fecha_hora_inicio)->format('d/m/Y H:i');
-            $hasta = Carbon::parse($ausenciaEnConflicto->fecha_hora_fin)->format('d/m/Y H:i');
+            $desde = $ausenciaEnConflicto->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i');
+            $hasta = $ausenciaEnConflicto->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i');
             $errores[] = "El empleado tiene una ausencia aprobada incompatible ({$tipo}: {$desde} a {$hasta}).";
         }
 
@@ -119,8 +119,8 @@ class ShiftAssignmentValidator
             ->where('estado', '!=', Asignacion::ESTADO_CANCELADO)
             ->whereHas('turno', function ($query) use ($inicioAusencia, $finAusencia) {
                 $query->where('estado', '!=', Turno::ESTADO_CANCELADO)
-                    ->where('hora_inicio', '<', $finAusencia)
-                    ->where('hora_fin', '>', $inicioAusencia);
+                    ->where('hora_inicio', '<', $finAusencia->copy()->timezone('Europe/Madrid'))
+                    ->where('hora_fin', '>', $inicioAusencia->copy()->timezone('Europe/Madrid'));
             })
             ->get();
 

@@ -166,8 +166,16 @@
                             @endif
                         </td>
                         <td class="px-5 py-3.5 text-right space-x-1 whitespace-nowrap">
+                            @can('registrarSustituciones')
+                                @if($a->estado !== 'rechazada')
+                                    <a href="{{ route('coordinacion.sustituciones', ['ausencia' => $a->id]) }}"
+                                        class="px-2.5 py-1 rounded-lg bg-slate-800 text-cyan-400 text-[11px] font-semibold">
+                                        Gestionar cobertura
+                                    </a>
+                                @endif
+                            @endcan
                             @if($a->estado === 'pendiente')
-                            @if(auth()->user()?->isAdmin() || auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']))
+                            @can('resolverAusencias')
                             <button wire:click="aprobar({{ $a->id }})"
                                 class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition text-[11px]">
                                 Aprobar
@@ -176,15 +184,18 @@
                                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-400 font-semibold transition text-[11px]">
                                 Rechazar
                             </button>
-                            @endif
+                            @endcan
                             @else
                             <span class="text-slate-500 text-[10px] mr-1">
                                 {{ $a->aprobador ? 'Por ' . $a->aprobador->name : 'Procesada' }}
+                                @if($a->aprobado_en)
+                                    <span class="block">{{ $a->aprobado_en->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</span>
+                                @endif
                             </span>
                             @endif
                             @if(auth()->user()?->isAdmin() || auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']))
                             <button wire:click="eliminar({{ $a->id }})"
-                                wire:confirm="¿Seguro que deseas eliminar este registro de ausencia?"
+                                wire:confirm="¿Seguro que deseas eliminar esta ausencia y sus sustituciones asociadas?"
                                 title="Eliminar ausencia"
                                 class="p-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition inline-flex items-center align-middle">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -247,6 +258,7 @@
                         <label class="block text-slate-300 font-medium mb-1">Fecha / Hora Inicio *</label>
                         <input type="datetime-local" wire:model="fecha_hora_inicio" required
                             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
+                        @error('fecha_hora_inicio') <span class="text-rose-400 text-xs">{{ $message }}</span> @enderror
                     </div>
                     <div>
                         <label class="block text-slate-300 font-medium mb-1">Fecha / Hora Fin *</label>

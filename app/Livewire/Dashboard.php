@@ -81,7 +81,8 @@ class Dashboard extends Component
             })
             ->where('estado', Turno::ESTADO_PUBLICADO)
             ->where('fecha', '>=', $hoy->toDateString())
-            ->with(['instalacion.cliente', 'actividad', 'proyecto'])
+            ->with(['instalacion.cliente', 'actividad', 'proyecto',
+                'asignacionesActivas.empleado.ausencias.sustituciones.tramos.empleado'])
             ->orderBy('fecha')
             ->orderBy('hora_inicio')
             ->get();

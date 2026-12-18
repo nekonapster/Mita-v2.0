@@ -78,7 +78,11 @@
     @if($activeTab === 'turnos')
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
         @forelse($turnosFuturos as $asig)
-        @php $t = $asig->turno; @endphp
+        @php
+            $t = $asig->turno;
+            $franjas = $t->franjasEmpleadoCuadrante($asig->empleado_id);
+            $sustituidoCompleto = $franjas->isNotEmpty() && $franjas->every(fn ($franja) => $franja['sustituto']);
+        @endphp
         <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2">
             <div class="flex items-center justify-between">
                 <span class="font-bold text-white text-sm">{{ ucfirst($t->fecha->locale('es')->isoFormat('dddd
@@ -92,9 +96,12 @@
                 <span class="text-white font-medium block">{{ $t->instalacion->nombre }}</span>
                 <span class="text-slate-400 text-[11px]">{{ $t->actividad->nombre }}</span>
             </div>
+            @include('components.employee-substitution-badges', ['franjas' => $franjas])
             <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between">
                 <span class="text-[10px] text-slate-500">{{ $t->duracionHoras() }} h programadas</span>
-                @if(Carbon\Carbon::parse($t->hora_fin)->lte(now('Europe/Madrid')))
+                @if($sustituidoCompleto)
+                <span class="text-emerald-400 text-[11px] font-semibold">Ausencia aprobada</span>
+                @elseif(Carbon\Carbon::parse($t->hora_fin)->lte(now('Europe/Madrid')))
                 <button wire:click="abrirModalImputar({{ $asig->id }})"
                     class="text-sky-400 hover:underline font-semibold text-[11px]">
                     Imputar Horas →
@@ -143,6 +150,9 @@
                         <td class="px-5 py-3.5">
                             <span class="text-white font-medium block">{{ $t->instalacion->nombre }}</span>
                             <span class="text-[10px] text-slate-400">{{ $t->actividad->nombre }}</span>
+                            <div>
+                                @include('components.employee-substitution-badges', ['franjas' => $t->franjasEmpleadoCuadrante($asig->empleado_id)])
+                            </div>
                         </td>
                         <td class="px-5 py-3.5 whitespace-nowrap font-mono text-[11px]">
                             {{ Carbon\Carbon::parse($t->hora_inicio)->format('H:i') }} - {{
@@ -235,8 +245,8 @@
                     @forelse($misAusencias as $a)
                     <tr class="hover:bg-slate-800/40">
                         <td class="px-5 py-3.5 font-bold text-white capitalize">{{ $a->tipo }}</td>
-                        <td class="px-5 py-3.5 whitespace-nowrap">{{ $a->fecha_hora_inicio->format('d/m/Y H:i') }}</td>
-                        <td class="px-5 py-3.5 whitespace-nowrap">{{ $a->fecha_hora_fin->format('d/m/Y H:i') }}</td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">{{ $a->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">{{ $a->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</td>
                         <td class="px-5 py-3.5 text-slate-400 max-w-xs truncate">{{ $a->observaciones ?: '—' }}</td>
                         <td class="px-5 py-3.5">
                             @if($a->estado === 'aprobada')
@@ -350,6 +360,7 @@
                         <label class="block text-slate-300 font-medium mb-1">Inicio *</label>
                         <input type="datetime-local" wire:model="ausencia_inicio" required
                             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
+                        @error('ausencia_inicio') <span class="text-rose-400 text-xs">{{ $message }}</span> @enderror
                     </div>
                     <div>
                         <label class="block text-slate-300 font-medium mb-1">Fin *</label>

@@ -90,6 +90,12 @@ class AppServiceProvider extends ServiceProvider
                 ]);
         });
 
+        Gate::define('resolverAusencias', function (User $user): bool {
+            return $user->isRrhh()
+                || (config('ausencias.coordinador_puede_resolver')
+                    && $user->hasRole(\App\Models\Role::COORDINATOR));
+        });
+
         Gate::define('registrarSustituciones', function (User $user): bool {
             return $user->isSuperAdmin()
                 || $user->hasRole([

@@ -364,6 +364,7 @@
                 </div>
                 <p class="text-slate-300 font-medium">{{ $t->instalacion->nombre }}</p>
                 <p class="text-[11px] text-slate-400">{{ $t->actividad->nombre }}</p>
+                @include('components.employee-substitution-badges', ['franjas' => $t->franjasEmpleadoCuadrante(auth()->user()->employee_id)])
             </div>
             @endforeach
             </div>

@@ -612,6 +612,138 @@ class SubstitutionTest extends TestCase
         $this->assertDatabaseCount('sustitucion_tramos', 0);
     }
 
+    public function test_solicitud_del_portal_se_reutiliza_en_coordinacion_sin_duplicar(): void
+    {
+        $categoria = Categoria::create(['nombre' => 'Socorrista', 'codigo' => 'SOC']);
+        $ausente = Empleado::create(['nombre' => 'Álvaro', 'apellidos' => 'Test', 'categoria_id' => $categoria->id, 'activo' => true]);
+        $sustituto = Empleado::create(['nombre' => 'Alicia', 'apellidos' => 'Test', 'categoria_id' => $categoria->id, 'activo' => true]);
+        $empleado = User::factory()->create(['employee_id' => $ausente->id]);
+        $empleado->roles()->attach(Role::firstOrCreate(['name' => Role::EMPLOYEE], ['display_name' => 'Empleado'])->id);
+        $coordinador = User::factory()->create();
+        $coordinador->roles()->attach(Role::firstOrCreate(['name' => Role::COORDINATOR], ['display_name' => 'Coordinador'])->id);
+        $rrhh = User::factory()->create();
+        $rrhh->roles()->attach(Role::firstOrCreate(['name' => Role::RRHH], ['display_name' => 'RRHH'])->id);
+
+        $portal = Livewire::actingAs($empleado)->test(\App\Livewire\Portal\EmployeePortal::class)
+            ->set('tipo_ausencia', 'permiso')
+            ->set('ausencia_inicio', '2026-12-20T12:15')
+            ->set('ausencia_fin', '2026-12-20T20:45')
+            ->set('motivo_ausencia', 'Asuntos propios');
+        $portal->call('solicitarAusencia')->assertHasNoErrors();
+        $ausencia = Ausencia::firstOrFail();
+        $this->assertSame('2026-12-20 11:15:00', $ausencia->fecha_hora_inicio->toDateTimeString());
+        $portal->call('solicitarAusencia')->assertHasErrors(['ausencia_inicio']);
+
+        $tramo = [
+            'id' => 1,
+            'empleado_id' => $sustituto->id,
+            'inicio' => '2026-12-20T12:15',
+            'fin' => '2026-12-20T20:45',
+        ];
+
+        Livewire::actingAs($coordinador)->test(AusenciasSustituciones::class)
+            ->set('empleadoAusenteId', $ausente->id)
+            ->set('fechaHoraInicio', '2026-12-20T13:15')
+            ->set('fechaHoraFin', '2026-12-20T21:45')
+            ->call('guardar')->assertHasErrors(['fechaHoraInicio']);
+
+        Livewire::actingAs($coordinador)->test(AusenciasSustituciones::class)
+            ->set('empleadoAusenteId', $ausente->id)
+            ->set('fechaHoraInicio', '2026-12-20T12:15')
+            ->set('fechaHoraFin', '2026-12-20T20:45')
+            ->set('sustitutos', [$tramo])
+            ->call('guardar')->assertHasNoErrors();
+
+        $this->assertDatabaseCount('ausencias', 1);
+        $this->assertDatabaseHas('ausencias', ['id' => $ausencia->id, 'tipo' => 'permiso', 'observaciones' => 'Asuntos propios', 'estado' => 'pendiente']);
+        $this->assertDatabaseHas('sustituciones', ['ausencia_id' => $ausencia->id]);
+
+        Livewire::actingAs($rrhh)->test(\App\Livewire\Rrhh\AbsenceIndex::class)
+            ->assertSee('20/12/2026 12:15')
+            ->assertSee('Alicia Test')
+            ->set('empleado_id', $ausente->id)
+            ->set('fecha_hora_inicio', '2026-12-20T12:15')
+            ->set('fecha_hora_fin', '2026-12-20T20:45')
+            ->call('registrarAusencia')->assertHasErrors(['fecha_hora_inicio']);
+
+        $planificador = User::factory()->create();
+        $planificador->roles()->attach(Role::firstOrCreate(['name' => Role::PLANNER], ['display_name' => 'Planificador'])->id);
+        Livewire::actingAs($planificador)->test(AusenciasSustituciones::class)
+            ->assertDontSee('Solicitudes pendientes de aprobación')
+            ->call('aprobar', $ausencia->id)->assertForbidden();
+        Livewire::actingAs($empleado)->test(AusenciasSustituciones::class)
+            ->call('rechazar', $ausencia->id)->assertForbidden();
+
+        config(['ausencias.coordinador_puede_resolver' => false]);
+        Livewire::actingAs($coordinador)->test(AusenciasSustituciones::class)
+            ->assertDontSee('Solicitudes pendientes de aprobación')
+            ->call('aprobar', $ausencia->id)->assertForbidden();
+        config(['ausencias.coordinador_puede_resolver' => true]);
+
+        Livewire::actingAs($coordinador)->test(AusenciasSustituciones::class)
+            ->assertSee('Solicitudes pendientes de aprobación')
+            ->assertSee('Alicia Test')
+            ->call('aprobar', $ausencia->id)
+            ->assertSee('Ausencia aprobada');
+        $this->assertDatabaseHas('ausencias', ['id' => $ausencia->id, 'aprobado_por' => $coordinador->id, 'estado' => 'aprobada']);
+        $this->assertNotNull($ausencia->fresh()->aprobado_en);
+
+        Livewire::actingAs($rrhh)->test(\App\Livewire\Rrhh\AbsenceIndex::class)
+            ->call('rechazar', $ausencia->id)
+            ->assertSee('Esta solicitud ya fue resuelta.');
+        $this->assertDatabaseHas('ausencias', ['id' => $ausencia->id, 'aprobado_por' => $coordinador->id, 'estado' => 'aprobada']);
+
+        Livewire::actingAs($coordinador)->test(AusenciasSustituciones::class)
+            ->set('ausenciaSeleccionadaId', $ausencia->id)
+            ->assertSet('fechaHoraInicio', '2026-12-20T12:15')
+            ->assertSet('sustitutos.0.empleado_id', $sustituto->id)
+            ->set('sustitutos.0.fin', '2026-12-20T19:45')
+            ->call('guardar')->assertHasNoErrors();
+
+        $this->assertDatabaseCount('ausencias', 1);
+        $this->assertDatabaseCount('sustituciones', 1);
+        $this->assertDatabaseCount('sustitucion_tramos', 1);
+        $this->assertDatabaseHas('ausencias', ['id' => $ausencia->id, 'estado' => 'aprobada']);
+        $this->assertDatabaseHas('sustitucion_tramos', ['empleado_id' => $sustituto->id, 'fin' => '2026-12-20 18:45:00']);
+
+        // Una solicitud antigua rechazada puede compartir las fechas con la aprobada.
+        $duplicada = $ausencia->fresh()->replicate();
+        $duplicada->estado = Ausencia::ESTADO_PENDIENTE;
+        $duplicada->save();
+        Livewire::actingAs($coordinador)->test(AusenciasSustituciones::class)
+            ->call('rechazar', $duplicada->id)->assertSee('Solicitud de ausencia rechazada.');
+        $this->assertDatabaseHas('ausencias', ['id' => $duplicada->id, 'estado' => 'rechazada', 'aprobado_por' => $coordinador->id]);
+        $coberturaDuplicada = Sustitucion::create([
+            'ausencia_id' => $duplicada->id,
+            'modalidad_pago' => Sustitucion::PAGO_EMPRESA,
+        ]);
+        $tramoDuplicado = SustitucionTramo::create([
+            'sustitucion_id' => $coberturaDuplicada->id,
+            'empleado_id' => $sustituto->id,
+            'inicio' => '2026-12-20 11:15:00',
+            'fin' => '2026-12-20 19:45:00',
+        ]);
+
+        Livewire::actingAs($rrhh)->test(\App\Livewire\Rrhh\AbsenceIndex::class)
+            ->call('eliminar', $duplicada->id)
+            ->assertSet('feedbackError', null)
+            ->assertSee('Registro de ausencia eliminado con éxito.');
+
+        $this->assertDatabaseMissing('ausencias', ['id' => $duplicada->id]);
+        $this->assertDatabaseMissing('sustituciones', ['id' => $coberturaDuplicada->id]);
+        $this->assertDatabaseMissing('sustitucion_tramos', ['id' => $tramoDuplicado->id]);
+        $this->assertDatabaseHas('ausencias', ['id' => $ausencia->id, 'estado' => 'aprobada']);
+        $this->assertDatabaseCount('sustituciones', 1);
+        $this->assertDatabaseCount('sustitucion_tramos', 1);
+
+        Livewire::actingAs($rrhh)->test(\App\Livewire\Rrhh\EmployeeShow::class, ['id' => $ausente->id])
+            ->call('eliminarAusencia', $ausencia->id)
+            ->assertSet('feedbackError', null);
+        $this->assertDatabaseCount('ausencias', 0);
+        $this->assertDatabaseCount('sustituciones', 0);
+        $this->assertDatabaseCount('sustitucion_tramos', 0);
+    }
+
     public function test_doble_guardado_no_duplica_la_ausencia(): void
     {
         $rol = Role::firstOrCreate(

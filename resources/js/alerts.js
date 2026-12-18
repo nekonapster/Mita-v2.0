@@ -2,14 +2,27 @@ const alertSelector = '[role="alert"]:not([data-alert-persist]), .dui-alert:not(
 const timers = new WeakMap();
 
 function startTimer(alert) {
-    clearTimeout(timers.get(alert));
+    const message = alert.textContent.trim();
+    const key = alert.getAttribute('data-alert-key');
+    const previous = timers.get(alert);
+
+    if (previous && previous.message === message && previous.key === key) {
+        // Livewire puede volver a escribir los atributos durante una búsqueda.
+        alert.toggleAttribute('data-alert-expired', previous.expired);
+        return;
+    }
+
+    if (previous) clearTimeout(previous.timeout);
     alert.removeAttribute('data-alert-expired');
-    timers.set(alert, setTimeout(() => {
+
+    const state = { message, key, expired: false, timeout: null };
+    state.timeout = setTimeout(() => {
+        state.expired = true;
         if (alert.isConnected) {
             alert.setAttribute('data-alert-expired', '');
         }
-        timers.delete(alert);
-    }, 7000));
+    }, 7000);
+    timers.set(alert, state);
 }
 
 function scan(root) {
@@ -26,8 +39,9 @@ const observer = new MutationObserver(records => {
             ? record.target
             : record.target.parentElement;
 
-        if (container?.matches(alertSelector)) {
-            startTimer(container);
+        const alert = container?.closest(alertSelector);
+        if (alert) {
+            startTimer(alert);
         }
 
         for (const node of record.addedNodes) {
@@ -48,7 +62,7 @@ if (document.readyState === 'loading') {
 }
 
 document.addEventListener('livewire:init', () => {
-    // Una nueva respuesta puede contener el mismo mensaje de validación.
+    // Conserva el vencimiento de cada aviso al actualizar la pantalla.
     Livewire.hook('morphed', ({ el }) => scan(el));
 });
 

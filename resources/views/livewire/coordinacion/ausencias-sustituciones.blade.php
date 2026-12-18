@@ -9,14 +9,79 @@
         </p>
     </div>
 
+    @can('resolverAusencias')
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <h2 class="text-base font-bold text-white">Solicitudes pendientes de aprobación</h2>
+
+        @if(session()->has('ausencia_resuelta'))
+            <div role="alert" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-400">
+                {{ session('ausencia_resuelta') }}
+            </div>
+        @endif
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="text-slate-400 border-b border-slate-700">
+                    <tr>
+                        <th class="p-3">Empleado</th>
+                        <th class="p-3">Período</th>
+                        <th class="p-3">Motivo</th>
+                        <th class="p-3">Sustituye</th>
+                        <th class="p-3 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-700">
+                    @forelse($solicitudesPendientes as $solicitud)
+                        <tr wire:key="solicitud-pendiente-{{ $solicitud->id }}">
+                            <td class="p-3 font-semibold text-white">{{ $solicitud->empleado->nombre_completo }}</td>
+                            <td class="p-3 whitespace-nowrap">
+                                {{ $solicitud->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
+                                <span class="block text-slate-400">Hasta {{ $solicitud->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</span>
+                            </td>
+                            <td class="p-3">{{ $solicitud->observaciones ?: ucfirst($solicitud->tipo) }}</td>
+                            <td class="p-3">{{ $solicitud->sustitutos()->pluck('nombre_completo')->implode(', ') ?: 'Sin sustituto' }}</td>
+                            <td class="p-3 text-right whitespace-nowrap space-x-1">
+                                <button type="button" wire:click="gestionarCobertura({{ $solicitud->id }})" class="px-2.5 py-1 rounded-lg bg-slate-800 text-cyan-400 font-semibold">Gestionar cobertura</button>
+                                <button type="button" wire:click="aprobar({{ $solicitud->id }})" wire:confirm="¿Aprobar esta ausencia con la cobertura actualmente guardada?" wire:loading.attr="disabled"
+                                    class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Aprobar</button>
+                                <button type="button" wire:click="rechazar({{ $solicitud->id }})" wire:confirm="¿Rechazar esta solicitud?" wire:loading.attr="disabled"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-800 text-rose-400 font-semibold">Rechazar</button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="p-4 text-center text-slate-400">No hay solicitudes pendientes de aprobación.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @endcan
+
     @can('registrarSustituciones')
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full space-y-5">
 
         <h2 class="text-base font-bold text-white">
-            Registrar ausencia de empleado
+            Registrar ausencia de empleado / gestionar cobertura
         </h2>
 
 
+
+        <div>
+            <label class="block text-xs text-slate-300 mb-1">Solicitud de ausencia existente</label>
+            <select wire:model.live="ausenciaSeleccionadaId"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs">
+                <option value="">Nueva ausencia</option>
+                @foreach($ausenciasDisponibles as $ausencia)
+                    <option value="{{ $ausencia->id }}">
+                        {{ $ausencia->empleado->nombre_completo }} · {{ $ausencia->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
+                        – {{ $ausencia->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }} · {{ ucfirst($ausencia->estado) }} · {{ $ausencia->sustitutos()->isEmpty() ? 'Sin sustituto' : 'Con sustituto' }}
+                    </option>
+                @endforeach
+            </select>
+            @if($ausenciaSeleccionadaId)
+                <p class="text-xs text-slate-400 mt-2">Estás gestionando la cobertura de una solicitud existente. Se conservarán su motivo y estado de aprobación.</p>
+            @endif
+        </div>
 
         <!-- Datos de la ausencia -->
         <div class="space-y-4">
@@ -26,7 +91,7 @@
 
                 <div>
                     <label class="block text-xs text-slate-300 mb-1">Empleado ausente *</label>
-                    <select wire:model="empleadoAusenteId"
+                    <select wire:model="empleadoAusenteId" @disabled($ausenciaSeleccionadaId)
                         class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs">
                         <option value="">Seleccionar empleado...</option>
                         @foreach($empleados as $empleado)
@@ -37,7 +102,7 @@
 
                 <div>
                     <label class="block text-xs text-slate-300 mb-1">Tipo de ausencia *</label>
-                    <select wire:model="tipoAusencia"
+                    <select wire:model="tipoAusencia" @disabled($ausenciaSeleccionadaId)
                         class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs">
                         <option value="vacaciones">Vacaciones</option>
                         <option value="baja">Baja médica</option>
@@ -63,13 +128,13 @@
 
                 <div>
                     <label class="block text-xs text-slate-300 mb-1">Fecha y hora de inicio *</label>
-                    <input type="datetime-local" wire:model.live="fechaHoraInicio"
+                    <input type="datetime-local" wire:model.live="fechaHoraInicio" @disabled($ausenciaSeleccionadaId)
                         class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs">
                 </div>
 
                 <div>
                     <label class="block text-xs text-slate-300 mb-1">Fecha y hora de finalización *</label>
-                    <input type="datetime-local" wire:model.live="fechaHoraFin"
+                    <input type="datetime-local" wire:model.live="fechaHoraFin" @disabled($ausenciaSeleccionadaId)
                         class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs">
                 </div>
 
@@ -78,7 +143,7 @@
             <!-- Tercera fila: ancho completo -->
             <div>
                 <label class="block text-xs text-slate-300 mb-1">Motivo / Observaciones</label>
-                <textarea wire:model="observaciones" rows="2"
+                <textarea wire:model="observaciones" @disabled($ausenciaSeleccionadaId) rows="2"
                     class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs"
                     placeholder="Anotaciones adicionales..."></textarea>
             </div>
@@ -212,14 +277,17 @@
             @endif
 
             <div class="flex justify-end pt-5 mt-5">
+                @if($guardadoCorrectamente)
+                    <button type="button" wire:click="nuevaAusencia" class="px-4 py-2 text-xs text-cyan-400 mr-2">Nueva ausencia</button>
+                @endif
                 <button type="button" wire:click="guardar" wire:loading.attr="disabled" wire:target="guardar"
                     @disabled($guardadoCorrectamente)
                     class="px-6 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
 
                     <span wire:loading.remove wire:target="guardar">
                         {{ $guardadoCorrectamente
-                        ? 'Ausencia registrada'
-                        : 'Guardar ausencia y sustituciones' }}
+                        ? 'Cobertura guardada'
+                        : ($ausenciaSeleccionadaId ? 'Guardar cobertura' : 'Guardar ausencia y sustituciones') }}
                     </span>
 
                     <span wire:loading wire:target="guardar">
@@ -291,6 +359,12 @@
 
                         <td class="py-3 px-2 text-slate-300">
                             {{ ucfirst($sustitucion->ausencia->estado) }}
+                            @if($sustitucion->ausencia->aprobador)
+                                <span class="block text-xs text-slate-400">Por {{ $sustitucion->ausencia->aprobador->name }}</span>
+                            @endif
+                            @if($sustitucion->ausencia->aprobado_en)
+                                <span class="block text-xs text-slate-400">{{ $sustitucion->ausencia->aprobado_en->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</span>
+                            @endif
                         </td>
 
                         <td class="py-3 px-2 text-slate-300">

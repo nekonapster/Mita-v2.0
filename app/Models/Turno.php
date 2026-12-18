@@ -89,6 +89,102 @@ class Turno extends Model
         return round($inicio->diffInMinutes($fin) / 60, 2);
     }
 
+    public function personalCuadrante(): \Illuminate\Support\Collection
+    {
+        // Los turnos se almacenan en hora local y los tramos de sustitución en UTC.
+        $inicio = Carbon::parse($this->hora_inicio->toDateTimeString(), 'Europe/Madrid')->timestamp;
+        $fin = Carbon::parse($this->hora_fin->toDateTimeString(), 'Europe/Madrid')->timestamp;
+
+        $this->loadMissing('asignacionesActivas.empleado.ausencias.sustituciones.tramos.empleado');
+
+        return $this->asignacionesActivas->flatMap(function (Asignacion $asignacion) use ($inicio, $fin) {
+            $empleado = $asignacion->empleado;
+            $ausencias = $empleado->ausencias->filter(fn (Ausencia $ausencia) =>
+                $ausencia->isAprobada()
+                && $ausencia->fecha_hora_inicio->timestamp < $fin
+                && $ausencia->fecha_hora_fin->timestamp > $inicio
+            );
+
+            $tramos = $ausencias->flatMap->sustituciones
+                ->filter(fn (Sustitucion $sustitucion) => $sustitucion->turno_id === null || (int) $sustitucion->turno_id === $this->id)
+                ->flatMap->tramos
+                ->filter(fn (SustitucionTramo $tramo) => $tramo->empleado
+                    && $tramo->inicio->timestamp < $fin && $tramo->fin->timestamp > $inicio);
+
+            $limites = [$inicio, $fin];
+            foreach ($ausencias as $ausencia) {
+                $limites[] = max($inicio, $ausencia->fecha_hora_inicio->timestamp);
+                $limites[] = min($fin, $ausencia->fecha_hora_fin->timestamp);
+            }
+            foreach ($tramos as $tramo) {
+                $limites[] = max($inicio, $tramo->inicio->timestamp);
+                $limites[] = min($fin, $tramo->fin->timestamp);
+            }
+            $limites = array_values(array_unique($limites));
+            sort($limites);
+
+            $franjas = collect();
+            for ($i = 0; $i < count($limites) - 1; $i++) {
+                $desde = $limites[$i];
+                $hasta = $limites[$i + 1];
+                $ausente = $ausencias->contains(fn (Ausencia $ausencia) =>
+                    $ausencia->fecha_hora_inicio->timestamp < $hasta
+                    && $ausencia->fecha_hora_fin->timestamp > $desde
+                );
+                $sustitutos = $tramos->filter(fn (SustitucionTramo $tramo) =>
+                    $tramo->inicio->timestamp <= $desde && $tramo->fin->timestamp >= $hasta
+                )->pluck('empleado')->unique('id');
+
+                $personal = $ausente ? $sustitutos : collect([$empleado]);
+                if ($personal->isEmpty()) {
+                    $personal = collect([null]);
+                }
+
+                foreach ($personal as $persona) {
+                    $franjas->push([
+                        'empleado_id' => $persona?->id,
+                        'nombre' => $persona?->nombre_completo ?? 'Sin cubrir',
+                        'inicio' => $desde,
+                        'fin' => $hasta,
+                        'horario' => Carbon::createFromTimestamp($desde, 'Europe/Madrid')->format('H:i')
+                            .' – '.Carbon::createFromTimestamp($hasta, 'Europe/Madrid')->format('H:i'),
+                        'sustituto' => $ausente && $persona !== null,
+                        'conflicto' => $persona === null || $personal->count() > 1
+                            || ($asignacion->tiene_conflicto && ($ausencias->isEmpty() || ! str_starts_with($asignacion->motivo_conflicto ?? '', 'Ausencia aprobada sobrevenida'))),
+                        'asignacion_id' => $asignacion->id,
+                    ]);
+                }
+            }
+
+            return $franjas;
+        });
+    }
+
+    public function franjasEmpleadoCuadrante(int $empleadoId): \Illuminate\Support\Collection
+    {
+        $franjas = $this->personalCuadrante();
+        $asignaciones = $this->asignacionesActivas->where('empleado_id', $empleadoId)->pluck('id');
+
+        return $franjas->whereIn('asignacion_id', $asignaciones);
+    }
+
+    public function estadoCoberturaCuadrante(): string
+    {
+        if ($this->estado === self::ESTADO_CANCELADO) {
+            return 'cancelado';
+        }
+
+        if ($this->personalCuadrante()->contains('conflicto', true)) {
+            return 'con_conflicto';
+        }
+
+        return match (true) {
+            $this->asignacionesActivas->isEmpty() => 'sin_cubrir',
+            $this->asignacionesActivas->count() < $this->plazas_necesarias => 'parcialmente_cubierto',
+            default => 'cubierto',
+        };
+    }
+
     public function plazasAsignadas(): int
     {
         return $this->asignacionesActivas()->count();

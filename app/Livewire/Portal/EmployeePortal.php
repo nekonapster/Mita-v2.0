@@ -187,18 +187,18 @@ class EmployeePortal extends Component
         $this->validate([
             'tipo_ausencia' => 'required|in:vacaciones,baja,permiso,otro',
             'ausencia_inicio' => 'required|date',
-            'ausencia_fin' => 'required|date|after_or_equal:ausencia_inicio',
+            'ausencia_fin' => 'required|date|after:ausencia_inicio',
             'motivo_ausencia' => 'nullable|string|max:500',
         ]);
 
-        Ausencia::create([
+        app(\App\Services\AbsenceRegistrationService::class)->registrar([
             'empleado_id' => $user->employee_id,
             'tipo' => $this->tipo_ausencia,
             'fecha_hora_inicio' => $this->ausencia_inicio,
             'fecha_hora_fin' => $this->ausencia_fin,
             'estado' => Ausencia::ESTADO_PENDIENTE,
             'observaciones' => $this->motivo_ausencia ?: null,
-        ]);
+        ], 'ausencia_inicio');
 
         $this->modalAusenciaOpen = false;
         $this->reset(['motivo_ausencia']);
@@ -219,7 +219,8 @@ class EmployeePortal extends Component
             $turnosFuturos = Asignacion::where('empleado_id', $empleadoId)
                 ->where('estado', '!=', Asignacion::ESTADO_CANCELADO)
                 ->whereHas('turno', fn($q) => $q->where('fecha', '>=', now()->toDateString())->where('estado', Turno::ESTADO_PUBLICADO))
-                ->with(['turno.instalacion', 'turno.actividad', 'registroHora'])
+                ->with(['turno.instalacion', 'turno.actividad', 'registroHora',
+                    'turno.asignacionesActivas.empleado.ausencias.sustituciones.tramos.empleado'])
                 ->get()
                 ->sortBy(fn($a) => $a->turno->hora_inicio);
 
@@ -240,7 +241,8 @@ class EmployeePortal extends Component
                         )
                         ->orWhereHas('registroHora');
                 })
-                ->with(['turno.instalacion', 'turno.actividad', 'registroHora'])
+                ->with(['turno.instalacion', 'turno.actividad', 'registroHora',
+                    'turno.asignacionesActivas.empleado.ausencias.sustituciones.tramos.empleado'])
                 ->get()
                 ->sortByDesc(fn($a) => $a->turno->hora_inicio);
 

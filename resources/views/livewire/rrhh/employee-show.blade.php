@@ -325,8 +325,8 @@
                     @forelse($empleado->ausencias as $a)
                     <tr class="hover:bg-slate-800/30">
                         <td class="px-5 py-3 font-semibold text-white capitalize">{{ $a->tipo }}</td>
-                        <td class="px-5 py-3">{{ $a->fecha_hora_inicio->format('d/m/Y H:i') }}</td>
-                        <td class="px-5 py-3">{{ $a->fecha_hora_fin->format('d/m/Y H:i') }}</td>
+                        <td class="px-5 py-3">{{ $a->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</td>
+                        <td class="px-5 py-3">{{ $a->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</td>
                         <td class="px-5 py-3">
                             @if ($a->estado === 'aprobada')
                             <span
@@ -573,6 +573,7 @@
                         <label class="block text-slate-300 font-medium mb-1">Fecha / Hora Inicio *</label>
                         <input type="datetime-local" wire:model="fecha_hora_inicio" required
                             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-500">
+                        @error('fecha_hora_inicio') <span class="text-rose-400 text-xs">{{ $message }}</span> @enderror
                     </div>
                     <div>
                         <label class="block text-slate-300 font-medium mb-1">Fecha / Hora Fin *</label>

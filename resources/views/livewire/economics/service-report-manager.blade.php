@@ -254,7 +254,7 @@
     {{-- Advertencia de facturación --}}
     @if ($informe['facturacion_incompleta'])
 
-    <div role="alert" class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-start gap-3">
+    <div role="alert" data-alert-key="{{ $informeCacheId }}" wire:key="facturacion-incompleta-{{ $informeCacheId }}" class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-start gap-3">
 
         <svg class="w-6 h-6 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 

@@ -59,11 +59,11 @@ class AbsenceIndex extends Component
             'empleado_id' => 'required|exists:empleados,id',
             'tipo' => 'required|in:vacaciones,baja,permiso,otro',
             'fecha_hora_inicio' => 'required|date',
-            'fecha_hora_fin' => 'required|date|after_or_equal:fecha_hora_inicio',
+            'fecha_hora_fin' => 'required|date|after:fecha_hora_inicio',
             'observaciones' => 'nullable|string|max:500',
         ]);
 
-        $ausencia = Ausencia::create([
+        $ausencia = app(\App\Services\AbsenceRegistrationService::class)->registrar([
             'empleado_id' => $this->empleado_id,
             'tipo' => $this->tipo,
             'fecha_hora_inicio' => $this->fecha_hora_inicio,
@@ -72,7 +72,7 @@ class AbsenceIndex extends Component
             'observaciones' => $this->observaciones ?: null,
             'aprobado_por' => auth()->id(),
             'aprobado_en' => now(),
-        ]);
+        ], 'fecha_hora_inicio');
 
         $validator = new ShiftAssignmentValidator();
         $conflictos = $validator->marcarConflictosPorAusencia($ausencia);
@@ -89,46 +89,13 @@ class AbsenceIndex extends Component
 
     public function aprobar(int $id): void
     {
-        abort_unless(
-            auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']),
-            403,
-            'No tienes permisos para aprobar ausencias.'
-        );
-
-        $ausencia = Ausencia::findOrFail($id);
-        $ausencia->update([
-            'estado' => Ausencia::ESTADO_APROBADA,
-            'aprobado_por' => auth()->id(),
-            'aprobado_en' => now(),
-        ]);
-
-        $validator = new ShiftAssignmentValidator();
-        $conflictos = $validator->marcarConflictosPorAusencia($ausencia);
-
-        if ($conflictos > 0) {
-            $this->feedbackMessage = "Ausencia aprobada. ¡Atención: Hay {$conflictos} turnos asignados del empleado en conflicto con esta ausencia!";
-        } else {
-            $this->feedbackMessage = 'Ausencia aprobada.';
-        }
+        $this->feedbackMessage = app(\App\Services\AbsenceRegistrationService::class)->resolver($id, true);
         $this->feedbackError = null;
     }
 
     public function rechazar(int $id): void
     {
-        abort_unless(
-            auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']),
-            403,
-            'No tienes permisos para rechazar ausencias.'
-        );
-
-        $ausencia = Ausencia::findOrFail($id);
-        $ausencia->update([
-            'estado' => Ausencia::ESTADO_RECHAZADA,
-            'aprobado_por' => auth()->id(),
-            'aprobado_en' => now(),
-        ]);
-
-        $this->feedbackMessage = 'Solicitud de ausencia rechazada.';
+        $this->feedbackMessage = app(\App\Services\AbsenceRegistrationService::class)->resolver($id, false);
         $this->feedbackError = null;
     }
 
@@ -141,45 +108,13 @@ class AbsenceIndex extends Component
         );
         try {
             $ausencia = Ausencia::findOrFail($id);
-            $empleadoId = $ausencia->empleado_id;
-            $inicio = $ausencia->fecha_hora_inicio;
-            $fin = $ausencia->fecha_hora_fin;
-
-            $ausencia->delete();
-            abort_unless(
-                auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']),
-                403,
-                'No tienes permisos para rechazar ausencias.'
-            );
-            // Limpiar posibles conflictos derivados de esta ausencia en turnos asignados
-            $asignacionesEnConflicto = \App\Models\Asignacion::where('empleado_id', $empleadoId)
-                ->where('tiene_conflicto', true)
-                ->where('motivo_conflicto', 'like', '%Ausencia aprobada sobrevenida%')
-                ->whereHas('turno', function ($q) use ($inicio, $fin) {
-                    $q->where('hora_inicio', '<', $fin)
-                        ->where('hora_fin', '>', $inicio);
-                })
-                ->get();
-
-            foreach ($asignacionesEnConflicto as $asig) {
-                $otraAusencia = Ausencia::where('empleado_id', $empleadoId)
-                    ->where('estado', Ausencia::ESTADO_APROBADA)
-                    ->where('fecha_hora_inicio', '<', $asig->turno->hora_fin)
-                    ->where('fecha_hora_fin', '>', $asig->turno->hora_inicio)
-                    ->exists();
-
-                if (! $otraAusencia) {
-                    $asig->update([
-                        'tiene_conflicto' => false,
-                        'motivo_conflicto' => null,
-                    ]);
-                }
-            }
+            app(\App\Services\AbsenceRegistrationService::class)->eliminar($ausencia);
 
             $this->feedbackMessage = 'Registro de ausencia eliminado con éxito.';
             $this->feedbackError = null;
         } catch (\Throwable $e) {
-            $this->feedbackError = 'Error al eliminar la ausencia: ' . $e->getMessage();
+            report($e);
+            $this->feedbackError = 'No se pudo eliminar la ausencia. Intentá nuevamente.';
             $this->feedbackMessage = null;
         }
     }

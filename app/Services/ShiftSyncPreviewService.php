@@ -102,8 +102,8 @@ class ShiftSyncPreviewService
                     $ausenciaEnConflicto = Ausencia::query()
                         ->whereIn('empleado_id', $empleadosAsignados)
                         ->where('estado', Ausencia::ESTADO_APROBADA)
-                        ->where('fecha_hora_inicio', '<', $dtFin)
-                        ->where('fecha_hora_fin', '>', $dtInicio)
+                        ->where('fecha_hora_inicio', '<', $dtFin->copy()->utc())
+                        ->where('fecha_hora_fin', '>', $dtInicio->copy()->utc())
                         ->exists();
 
                     if ($ausenciaEnConflicto) {

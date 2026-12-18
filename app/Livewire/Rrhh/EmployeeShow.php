@@ -150,11 +150,11 @@ class EmployeeShow extends Component
         $this->validate([
             'tipo_ausencia' => 'required|in:vacaciones,baja,permiso,otro',
             'fecha_hora_inicio' => 'required|date',
-            'fecha_hora_fin' => 'required|date|after_or_equal:fecha_hora_inicio',
+            'fecha_hora_fin' => 'required|date|after:fecha_hora_inicio',
             'observaciones_ausencia' => 'nullable|string|max:500',
         ]);
 
-        $ausencia = Ausencia::create([
+        $ausencia = app(\App\Services\AbsenceRegistrationService::class)->registrar([
             'empleado_id' => $this->empleado->id,
             'tipo' => $this->tipo_ausencia,
             'fecha_hora_inicio' => $this->fecha_hora_inicio,
@@ -163,7 +163,7 @@ class EmployeeShow extends Component
             'observaciones' => $this->observaciones_ausencia ?: null,
             'aprobado_por' => auth()->id(),
             'aprobado_en' => now(),
-        ]);
+        ], 'fecha_hora_inicio');
 
         // Marcar conflictos si afecta a turnos existentes
         $validator = new ShiftAssignmentValidator();
@@ -186,39 +186,14 @@ class EmployeeShow extends Component
 
         try {
             $ausencia = Ausencia::where('empleado_id', $this->empleado->id)->findOrFail($id);
-            $inicio = $ausencia->fecha_hora_inicio;
-            $fin = $ausencia->fecha_hora_fin;
-            $ausencia->delete();
-
-            $asignacionesEnConflicto = \App\Models\Asignacion::where('empleado_id', $this->empleado->id)
-                ->where('tiene_conflicto', true)
-                ->where('motivo_conflicto', 'like', '%Ausencia aprobada sobrevenida%')
-                ->whereHas('turno', function ($q) use ($inicio, $fin) {
-                    $q->where('hora_inicio', '<', $fin)
-                        ->where('hora_fin', '>', $inicio);
-                })
-                ->get();
-
-            foreach ($asignacionesEnConflicto as $asig) {
-                $otra = Ausencia::where('empleado_id', $this->empleado->id)
-                    ->where('estado', Ausencia::ESTADO_APROBADA)
-                    ->where('fecha_hora_inicio', '<', $asig->turno->hora_fin)
-                    ->where('fecha_hora_fin', '>', $asig->turno->hora_inicio)
-                    ->exists();
-
-                if (! $otra) {
-                    $asig->update([
-                        'tiene_conflicto' => false,
-                        'motivo_conflicto' => null,
-                    ]);
-                }
-            }
+            app(\App\Services\AbsenceRegistrationService::class)->eliminar($ausencia);
 
             $this->empleado->load('ausencias');
             $this->feedbackMessage = 'Registro de ausencia eliminado con éxito.';
             $this->feedbackError = null;
         } catch (\Throwable $e) {
-            $this->feedbackError = 'Error al eliminar la ausencia: ' . $e->getMessage();
+            report($e);
+            $this->feedbackError = 'No se pudo eliminar la ausencia. Intentá nuevamente.';
             $this->feedbackMessage = null;
         }
     }

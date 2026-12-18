@@ -12,25 +12,24 @@
         @endif
     </div>
     <!-- Cabecera -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
             <h1 class="text-xl font-black text-white flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
                 Control Económico · Informes de Rentabilidad y Costes
             </h1>
             <p class="text-xs text-slate-400 mt-1">
-                Balance interno por proyecto e instalación: horas previstas/reales, costes laborales directos, ingresos
-                y gastos adicionales.
+                Consultá la rentabilidad de cada proyecto o instalación. Compará las horas previstas y realizadas y revisá el resultado estimado al restar a los ingresos registrados los costes de personal y otros gastos.
             </p>
         </div>
 
-        <div class="flex items-center gap-2 text-xs">
+        <div class="flex shrink-0 flex-wrap items-center gap-2 text-xs xl:flex-nowrap">
             <a href="{{ route('economia.tarifas') }}"
-                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-400 font-semibold border border-slate-700 transition">
+                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-400 font-semibold border border-slate-700 whitespace-nowrap transition">
                 Configurar Tarifas / Hora
             </a>
             <a href="{{ route('economia.movimientos') }}"
-                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold border border-slate-700 transition">
+                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold border border-slate-700 whitespace-nowrap transition">
                 + Movimientos (Ingresos/Gastos)
             </a>
         </div>

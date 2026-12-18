@@ -545,18 +545,12 @@ class WeeklyRoster extends Component
                 for ($fecha = $lunes; $fecha->lte($domingo); $fecha = $fecha->copy()->addDay()) {
                     $franjas = $turnosPorDia->get($fecha->toDateString(), collect())
                         ->flatMap(function (Turno $turno) {
-                            $horario = $turno->hora_inicio->format('H:i').' – '.$turno->hora_fin->format('H:i');
-
-                            if (! $turno->hora_inicio->isSameDay($turno->hora_fin)) {
-                                $horario .= ' (+1 día)';
-                            }
-
-                            return $turno->asignacionesActivas
-                                ->filter(fn (Asignacion $asignacion) => $asignacion->empleado
-                                    && (! $this->empleadoId || (int) $asignacion->empleado_id === $this->empleadoId))
-                                ->map(fn (Asignacion $asignacion) => [
-                                    'nombre' => $asignacion->empleado->nombre_completo,
-                                    'horario' => $horario,
+                            return $turno->personalCuadrante()
+                                ->filter(fn (array $franja) => $franja['empleado_id']
+                                    && (! $this->empleadoId || $franja['empleado_id'] === $this->empleadoId))
+                                ->map(fn (array $franja) => [
+                                    'nombre' => $franja['nombre'],
+                                    'horario' => $franja['horario'] . (Carbon::createFromTimestamp($franja['inicio'], 'Europe/Madrid')->isSameDay(Carbon::createFromTimestamp($franja['fin'], 'Europe/Madrid')) ? '' : ' (+1 día)'),
                                 ]);
                         });
 
@@ -625,16 +619,16 @@ class WeeklyRoster extends Component
             $datosCuadrante['estadisticas'] = [
                 'total' => $turnosVisibles->count(),
                 'cubiertos' => $turnosVisibles->filter(
-                    fn($t) => $t->estadoCobertura() === 'cubierto'
+                    fn($t) => $t->estadoCoberturaCuadrante() === 'cubierto'
                 )->count(),
                 'parciales' => $turnosVisibles->filter(
-                    fn($t) => $t->estadoCobertura() === 'parcialmente_cubierto'
+                    fn($t) => $t->estadoCoberturaCuadrante() === 'parcialmente_cubierto'
                 )->count(),
                 'sin_cubrir' => $turnosVisibles->filter(
-                    fn($t) => $t->estadoCobertura() === 'sin_cubrir'
+                    fn($t) => $t->estadoCoberturaCuadrante() === 'sin_cubrir'
                 )->count(),
                 'conflictos' => $turnosVisibles->filter(
-                    fn($t) => $t->estadoCobertura() === 'con_conflicto'
+                    fn($t) => $t->estadoCoberturaCuadrante() === 'con_conflicto'
                 )->count(),
             ];
         }

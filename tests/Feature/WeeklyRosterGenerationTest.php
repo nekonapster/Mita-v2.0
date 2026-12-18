@@ -1089,6 +1089,83 @@ class WeeklyRosterGenerationTest extends TestCase
         ]);
     }
 
+    public function test_cuadrante_refleja_sustitucion_solo_al_aprobar_ausencia(): void
+    {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => Role::ADMIN], ['display_name' => 'Administrador'])->id);
+        $cliente = Cliente::create(['razon_social' => 'Cliente']);
+        $instalacion = Instalacion::create(['cliente_id' => $cliente->id, 'nombre' => 'Piscina']);
+        $categoria = Categoria::create(['nombre' => 'Socorrista', 'codigo' => 'SOC']);
+        $actividad = Actividad::create(['nombre' => 'Socorrismo']);
+        $proyecto = Proyecto::create(['cliente_id' => $cliente->id, 'nombre' => 'Proyecto', 'fecha_inicio' => '2026-01-01']);
+        $ausente = Empleado::create(['nombre' => 'Álvaro', 'apellidos' => 'Ausente', 'categoria_id' => $categoria->id, 'activo' => true]);
+        $sustituto = Empleado::create(['nombre' => 'David', 'apellidos' => 'Sustituto', 'categoria_id' => $categoria->id, 'activo' => true]);
+        $turno = Turno::create([
+            'proyecto_id' => $proyecto->id,
+            'instalacion_id' => $instalacion->id,
+            'actividad_id' => $actividad->id,
+            'categoria_id' => $categoria->id,
+            'fecha' => '2026-12-19',
+            'hora_inicio' => '2026-12-19 12:15:00',
+            'hora_fin' => '2026-12-19 20:45:00',
+            'plazas_necesarias' => 1,
+            'estado' => Turno::ESTADO_PUBLICADO,
+        ]);
+        Asignacion::create(['turno_id' => $turno->id, 'empleado_id' => $ausente->id]);
+        $ausencia = \App\Models\Ausencia::create([
+            'empleado_id' => $ausente->id,
+            'tipo' => 'permiso',
+            'fecha_hora_inicio' => '2026-12-19 11:15:00',
+            'fecha_hora_fin' => '2026-12-19 19:45:00',
+            'estado' => 'pendiente',
+        ]);
+        $sustitucion = \App\Models\Sustitucion::create(['ausencia_id' => $ausencia->id, 'modalidad_pago' => 'empresa']);
+        $tramo = \App\Models\SustitucionTramo::create([
+            'sustitucion_id' => $sustitucion->id,
+            'empleado_id' => $sustituto->id,
+            'inicio' => '2026-12-19 11:15:00',
+            'fin' => '2026-12-19 19:45:00',
+        ]);
+
+        $this->travelTo(Carbon::parse('2026-12-18 12:00', 'Europe/Madrid'));
+        $usuarioEmpleado = User::factory()->create(['employee_id' => $ausente->id]);
+        $usuarioEmpleado->roles()->attach(Role::firstOrCreate(['name' => Role::EMPLOYEE], ['display_name' => 'Empleado'])->id);
+
+        $this->assertSame([$ausente->id], $turno->fresh()->personalCuadrante()->pluck('empleado_id')->all());
+        Livewire::actingAs($usuarioEmpleado)->test(\App\Livewire\Portal\EmployeePortal::class)
+            ->assertDontSee('Sustituido por David Sustituto');
+
+        Livewire::actingAs($admin)->test(\App\Livewire\Rrhh\AbsenceIndex::class)
+            ->call('aprobar', $ausencia->id)->assertHasNoErrors();
+
+        $this->assertSame([$sustituto->id], $turno->fresh()->personalCuadrante()->pluck('empleado_id')->all());
+        $this->assertSame('cubierto', $turno->fresh()->estadoCoberturaCuadrante());
+
+        Livewire::actingAs($usuarioEmpleado)->test(\App\Livewire\Portal\EmployeePortal::class)
+            ->assertSee('Sustituido por David Sustituto · 12:15 – 20:45')
+            ->assertSee('Ausencia aprobada')
+            ->assertDontSee('Pendiente de finalizar');
+        Livewire::actingAs($usuarioEmpleado)->test(\App\Livewire\Dashboard::class)
+            ->assertSee('Sustituido por David Sustituto · 12:15 – 20:45');
+
+        Livewire::actingAs($admin)->test(WeeklyRoster::class)
+            ->set('currentDate', '2026-12-19')
+            ->set('empleadoId', $sustituto->id)
+            ->assertSee('Sustituye')
+            ->assertSee('12:15 – 20:45')
+            ->set('viewMode', 'monthly')
+            ->assertSee('David Sustituto · 12:15 – 20:45 (Sustituye)')
+            ->call('imprimirCuadrante')->assertFileDownloaded('cuadrante-2026-12-01-2026-12-31.pdf');
+
+        $tramo->update(['fin' => '2026-12-19 15:15:00']);
+        $this->assertSame([$sustituto->id, null], $turno->fresh()->personalCuadrante()->pluck('empleado_id')->all());
+        $this->assertSame('con_conflicto', $turno->fresh()->estadoCoberturaCuadrante());
+        Livewire::actingAs($usuarioEmpleado)->test(\App\Livewire\Portal\EmployeePortal::class)
+            ->assertSee('Sustituido por David Sustituto · 12:15 – 16:15')
+            ->assertSee('Pendiente de finalizar');
+        $this->assertDatabaseCount('asignaciones', 1);
+    }
+
     public function test_cuadrante_semanal_muestra_estado_publicacion_de_cada_turno(): void
     {
         $this->travelTo(Carbon::parse('2026-06-17 12:00:00'));

@@ -45,6 +45,7 @@ class RosterService
                 'categoria',
                 'proyecto',
                 'asignacionesActivas.empleado.categoria',
+                'asignacionesActivas.empleado.ausencias.sustituciones.tramos.empleado',
             ])
             ->orderBy('fecha')
             ->orderBy('hora_inicio');
@@ -65,11 +66,12 @@ class RosterService
             $query->where('categoria_id', $filtros['categoria_id']);
         }
 
-        if (! empty($filtros['empleado_id'])) {
-            $query->whereHas('asignacionesActivas', fn ($q) => $q->where('empleado_id', $filtros['empleado_id']));
-        }
-
         $todosTurnos = $query->get();
+        if (! empty($filtros['empleado_id'])) {
+            $todosTurnos = $todosTurnos->filter(fn (Turno $turno) =>
+                $turno->personalCuadrante()->contains('empleado_id', (int) $filtros['empleado_id'])
+            )->values();
+        }
 
         $cubiertos = 0;
         $parciales = 0;
@@ -77,7 +79,7 @@ class RosterService
         $conflictos = 0;
 
         foreach ($todosTurnos as $turno) {
-            $cobertura = $turno->estadoCobertura();
+            $cobertura = $turno->estadoCoberturaCuadrante();
             if ($cobertura === 'cubierto') {
                 $cubiertos++;
             } elseif ($cobertura === 'parcialmente_cubierto') {
@@ -94,7 +96,7 @@ class RosterService
         if (! empty($filtros['estado_cobertura'])) {
             $estadoFiltro = $filtros['estado_cobertura'];
             $resultado = $todosTurnos->filter(function ($t) use ($estadoFiltro) {
-                return $t->estadoCobertura() === $estadoFiltro;
+                return $t->estadoCoberturaCuadrante() === $estadoFiltro;
             })->values();
         }
 

@@ -7,6 +7,8 @@ use App\Models\Empleado;
 use App\Models\Ausencia;
 use App\Models\Sustitucion;
 use App\Models\SustitucionTramo;
+use App\Services\AbsenceRegistrationService;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -16,6 +18,7 @@ class AusenciasSustituciones extends Component
 {
     use WithPagination;
 
+    public ?int $ausenciaSeleccionadaId = null;
     public ?int $empleadoAusenteId = null;
     public string $tipoAusencia = 'otro';
     public string $fechaHoraInicio = '';
@@ -28,6 +31,76 @@ class AusenciasSustituciones extends Component
     public array $sustitutos = [];
 
     public int $siguienteTramoId = 0;
+
+    public function mount(): void
+    {
+        if (request()->filled('ausencia')) {
+            $this->ausenciaSeleccionadaId = (int) request()->query('ausencia');
+            $this->updatedAusenciaSeleccionadaId();
+        }
+    }
+
+    public function updatedAusenciaSeleccionadaId(): void
+    {
+        Gate::authorize('registrarSustituciones');
+        $this->resetValidation();
+        $this->reset(['empleadoAusenteId', 'tipoAusencia', 'fechaHoraInicio', 'fechaHoraFin',
+            'observaciones', 'modalidadPago', 'sustitutos', 'siguienteTramoId', 'guardadoCorrectamente']);
+
+        if (! $this->ausenciaSeleccionadaId) {
+            return;
+        }
+
+        $ausencia = $this->ausenciaConsultable($this->ausenciaSeleccionadaId);
+        $this->empleadoAusenteId = $ausencia->empleado_id;
+        $this->tipoAusencia = $ausencia->tipo;
+        $this->fechaHoraInicio = $ausencia->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i');
+        $this->fechaHoraFin = $ausencia->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i');
+        $this->observaciones = $ausencia->observaciones ?? '';
+
+        $sustitucion = $ausencia->sustituciones()->whereNull('turno_id')->first();
+        if ($sustitucion) {
+            $this->modalidadPago = $sustitucion->modalidad_pago;
+            $this->sustitutos = $sustitucion->tramos->map(fn (SustitucionTramo $tramo) => [
+                'id' => ++$this->siguienteTramoId,
+                'empleado_id' => $tramo->empleado_id,
+                'inicio' => $tramo->inicio->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i'),
+                'fin' => $tramo->fin->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i'),
+            ])->all();
+        }
+    }
+
+    private function ausenciaConsultable(int $id): Ausencia
+    {
+        return Ausencia::whereIn('estado', [Ausencia::ESTADO_PENDIENTE, Ausencia::ESTADO_APROBADA])
+            ->findOrFail($id);
+    }
+
+    public function gestionarCobertura(int $id): void
+    {
+        $this->ausenciaSeleccionadaId = $id;
+        $this->updatedAusenciaSeleccionadaId();
+    }
+
+    public function aprobar(int $id): void
+    {
+        session()->flash('ausencia_resuelta', app(AbsenceRegistrationService::class)->resolver($id, true));
+    }
+
+    public function rechazar(int $id): void
+    {
+        session()->flash('ausencia_resuelta', app(AbsenceRegistrationService::class)->resolver($id, false));
+
+        if ($this->ausenciaSeleccionadaId === $id) {
+            $this->nuevaAusencia();
+        }
+    }
+
+    public function nuevaAusencia(): void
+    {
+        $this->ausenciaSeleccionadaId = null;
+        $this->updatedAusenciaSeleccionadaId();
+    }
 
     public function agregarSustituto(): void
     {
@@ -116,6 +189,15 @@ class AusenciasSustituciones extends Component
             return;
         }
 
+        if ($this->ausenciaSeleccionadaId) {
+            $ausencia = $this->ausenciaConsultable($this->ausenciaSeleccionadaId);
+            $this->empleadoAusenteId = $ausencia->empleado_id;
+            $this->fechaHoraInicio = $ausencia->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i');
+            $this->fechaHoraFin = $ausencia->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i');
+            $this->tipoAusencia = $ausencia->tipo;
+            $this->observaciones = $ausencia->observaciones ?? '';
+        }
+
         $datos = $this->validate([
             'empleadoAusenteId' => ['required', 'integer', 'exists:empleados,id'],
             'tipoAusencia' => ['required', 'in:vacaciones,baja,permiso,otro'],
@@ -150,25 +232,45 @@ class AusenciasSustituciones extends Component
 
             $zonaHoraria = 'Europe/Madrid';
 
-            $ausencia = Ausencia::create([
-                'empleado_id' => $datos['empleadoAusenteId'],
-                'tipo' => $datos['tipoAusencia'],
-                'fecha_hora_inicio' => Carbon::parse(
-                    $datos['fechaHoraInicio'],
-                    $zonaHoraria
-                )->utc(),
-                'fecha_hora_fin' => Carbon::parse(
-                    $datos['fechaHoraFin'],
-                    $zonaHoraria
-                )->utc(),
-                'estado' => Ausencia::ESTADO_PENDIENTE,
-                'observaciones' => $datos['observaciones'] ?? null,
-            ]);
+            Empleado::whereKey($datos['empleadoAusenteId'])->lockForUpdate()->firstOrFail();
 
-            $sustitucion = Sustitucion::create([
+            $inicio = Carbon::parse($datos['fechaHoraInicio'], $zonaHoraria)->utc();
+            $fin = Carbon::parse($datos['fechaHoraFin'], $zonaHoraria)->utc();
+            $servicio = app(AbsenceRegistrationService::class);
+
+            if ($this->ausenciaSeleccionadaId) {
+                $ausencia = Ausencia::whereIn('estado', [Ausencia::ESTADO_PENDIENTE, Ausencia::ESTADO_APROBADA])
+                    ->where('empleado_id', $datos['empleadoAusenteId'])
+                    ->lockForUpdate()->findOrFail($this->ausenciaSeleccionadaId);
+            } else {
+                $coincidentes = $servicio->overlapping($datos['empleadoAusenteId'], $inicio, $fin);
+                $ausencia = $coincidentes->first();
+
+                if ($ausencia && ($coincidentes->count() !== 1
+                    || ! $ausencia->fecha_hora_inicio->equalTo($inicio)
+                    || ! $ausencia->fecha_hora_fin->equalTo($fin)
+                    || $ausencia->sustituciones()->exists())) {
+                    throw ValidationException::withMessages([
+                        'fechaHoraInicio' => 'Ya existe una ausencia para este período. Seleccioná la solicitud existente para gestionar su cobertura.',
+                    ]);
+                }
+
+                $ausencia ??= $servicio->registrar([
+                    'empleado_id' => $datos['empleadoAusenteId'],
+                    'tipo' => $datos['tipoAusencia'],
+                    'fecha_hora_inicio' => $datos['fechaHoraInicio'],
+                    'fecha_hora_fin' => $datos['fechaHoraFin'],
+                    'estado' => Ausencia::ESTADO_PENDIENTE,
+                    'observaciones' => $datos['observaciones'] ?? null,
+                ], 'fechaHoraInicio');
+            }
+
+            $sustitucion = Sustitucion::updateOrCreate([
                 'ausencia_id' => $ausencia->id,
-                'modalidad_pago' => $datos['modalidadPago'],
-            ]);
+                'turno_id' => null,
+            ], ['modalidad_pago' => $datos['modalidadPago']]);
+
+            $sustitucion->tramos()->delete();
 
             foreach ($datos['sustitutos'] as $tramo) {
                 SustitucionTramo::create([
@@ -189,7 +291,7 @@ class AusenciasSustituciones extends Component
 
         session()->flash(
             'sustitucion_guardada',
-            'La ausencia y sus sustituciones se registraron correctamente.'
+            'La cobertura de la ausencia se guardó correctamente.'
         );
     }
     
@@ -207,8 +309,19 @@ class AusenciasSustituciones extends Component
                 ->orderBy('apellidos')
                 ->get(),
 
+            'solicitudesPendientes' => Gate::allows('resolverAusencias')
+                ? Ausencia::with('empleado', 'sustituciones.tramos.empleado')
+                    ->where('estado', Ausencia::ESTADO_PENDIENTE)
+                    ->orderBy('fecha_hora_inicio')->get()
+                : collect(),
+
+            'ausenciasDisponibles' => Ausencia::with('empleado', 'sustituciones.tramos')
+                ->whereIn('estado', [Ausencia::ESTADO_PENDIENTE, Ausencia::ESTADO_APROBADA])
+                ->orderByDesc('fecha_hora_inicio')->get(),
+
             'historial' => Sustitucion::with([
                 'ausencia.empleado',
+                'ausencia.aprobador',
                 'tramos.empleado',
             ])
                 ->when(
