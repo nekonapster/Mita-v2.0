@@ -12,13 +12,25 @@
         thead { display: table-header-group; }
         tr { page-break-inside: avoid; }
         th { background: #334155; color: white; text-align: left; padding: 8px 5px; }
-        td { border-bottom: 1px solid #e2e8f0; padding: 8px 5px; vertical-align: top; overflow-wrap: break-word; }
+        td { border-bottom: 1px solid #e2e8f0; padding: 8px 5px; vertical-align: top; overflow-wrap: break-word; white-space: pre-line; }
     </style>
 </head>
 <body>
     <h1>Ausencias, vacaciones y bajas</h1>
     <p>MiTa · Recursos Humanos · {{ now('Europe/Madrid')->format('d/m/Y') }} · {{ count($filas) }} registros</p>
     <table>
+        <colgroup>
+            <col style="width: 10%">
+            <col style="width: 9%">
+            <col style="width: 7%">
+            <col style="width: 9%">
+            <col style="width: 9%">
+            <col style="width: 12%">
+            <col style="width: 20%">
+            <col style="width: 7%">
+            <col style="width: 8%">
+            <col style="width: 9%">
+        </colgroup>
         <thead>
             <tr>
                 @foreach($cabeceras as $cabecera)
@@ -34,7 +46,7 @@
                     @endforeach
                 </tr>
             @empty
-                <tr><td colspan="8">No se encontraron registros de ausencia.</td></tr>
+                <tr><td colspan="{{ count($cabeceras) }}">No se encontraron registros de ausencia.</td></tr>
             @endforelse
         </tbody>
     </table>

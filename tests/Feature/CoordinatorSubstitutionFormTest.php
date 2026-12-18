@@ -132,11 +132,29 @@ class CoordinatorSubstitutionFormTest extends TestCase
             'fin' => Carbon::parse('2026-11-25 11:00', 'Europe/Madrid')->utc(),
         ]);
 
+        $ausencia->update([
+            'fecha_hora_fin' => Carbon::parse('2026-11-28 13:00', 'Europe/Madrid')->utc(),
+        ]);
+        $otraSustituta = Empleado::create([
+            'nombre' => 'Alicia',
+            'apellidos' => 'López',
+            'activo' => true,
+            'categoria_id' => $categoria->id,
+        ]);
+        SustitucionTramo::create([
+            'sustitucion_id' => $sustitucion->id,
+            'empleado_id' => $otraSustituta->id,
+            'inicio' => Carbon::parse('2026-11-26 22:00', 'Europe/Madrid')->utc(),
+            'fin' => Carbon::parse('2026-11-27 02:00', 'Europe/Madrid')->utc(),
+        ]);
+
         Livewire::actingAs($usuario)
             ->test(AusenciasSustituciones::class)
             ->assertSee('Historial de sustituciones')
+            ->assertSee('Fecha de sustitución')
             ->assertSee('Laura Ruiz')
-            ->assertSee('David Martín')
+            ->assertSeeInOrder(['25/11/2026', 'David Martín', '26/11/2026', '27/11/2026', 'Alicia López', '22:00 – 02:00'])
+            ->assertSeeHtml('rowspan="2"')
             ->assertSee('ATAAA');
     }
 

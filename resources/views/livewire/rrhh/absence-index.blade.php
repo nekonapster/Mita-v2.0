@@ -104,50 +104,67 @@
     <!-- Tabla de Ausencias -->
     <div class="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden shadow-xl text-xs">
         <div class="overflow-x-auto">
-            <table class="w-full text-left">
+            <table class="mita-absence-table w-full text-left">
                 <thead
                     class="bg-slate-950/70 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                     <tr>
-                        <th class="px-5 py-3.5">Empleado</th>
-                        <th class="px-5 py-3.5">Tipo</th>
-                        <th class="px-5 py-3.5">Período (Inicio - Fin)</th>
-                        <th class="px-5 py-3.5">Observaciones / Motivo</th>
-                        <th class="px-5 py-3.5">Sustituye</th>
-                        <th class="px-5 py-3.5">Estado</th>
-                        <th class="px-5 py-3.5 text-right">Acciones</th>
+                        <th class="px-3 py-2">Empleado</th>
+                        <th class="px-3 py-2">Tipo</th>
+                        <th class="px-3 py-2">Período (Inicio - Fin)</th>
+                        <th class="px-3 py-2">Observaciones / Motivo</th>
+                        <th class="px-3 py-2">Fecha de sustitución</th>
+                        <th class="px-3 py-2">Sustituye</th>
+                        <th class="px-3 py-2">Estado</th>
+                        <th class="px-3 py-2">Resuelto por</th>
+                        <th class="px-3 py-2 text-right">Acciones</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800/60 text-slate-300">
-                    @forelse($ausencias as $a)
-                    <tr class="hover:bg-slate-800/40 transition">
-                        <td class="px-5 py-3.5 font-semibold text-white">
+                @forelse($ausencias as $a)
+                <tbody wire:key="grupo-ausencia-{{ $a->id }}" class="text-slate-300">
+                    @php
+                        $tramos = $a->tramosSustitucion();
+                        if ($tramos->isEmpty()) {
+                            $tramos = collect([null]);
+                        }
+                        $totalTramos = $tramos->count();
+                    @endphp
+                    @foreach($tramos as $tramo)
+                    <tr wire:key="{{ $loop->first ? 'ausencia-'.$a->id : 'ausencia-'.$a->id.'-tramo-'.$tramo->id }}" class="hover:bg-slate-800/40 transition">
+                        @if($loop->first)
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2 font-semibold text-white">
                             <a href="{{ route('rrhh.empleados.show', $a->empleado_id) }}" class="hover:text-cyan-400">
                                 {{ $a->empleado->nombre_completo }}
                             </a>
                             <span class="block text-[10px] text-slate-400">{{ $a->empleado->categoria->nombre ?? ''
                                 }}</span>
                         </td>
-                        <td class="px-5 py-3.5 capitalize font-medium">
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2 capitalize font-medium">
                             {{ $a->tipo }}
                         </td>
-                        <td class="px-5 py-3.5 whitespace-nowrap">
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2 whitespace-nowrap">
                             <div class="font-medium text-white">{{
                                 $a->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</div>
                             <div class="text-[10px] text-slate-400">Hasta {{
                                 $a->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
                             </div>
                         </td>
-                        <td class="px-5 py-3.5 text-slate-400 max-w-xs truncate">
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2 text-slate-400 max-w-xs truncate">
                             {{ $a->observaciones ?: '—' }}
                         </td>
-                        <td class="px-5 py-3.5">
-                            @forelse($a->sustitutos() as $sustituto)
-                                <span class="block font-medium text-white">{{ $sustituto->nombre_completo }}</span>
-                            @empty
-                                <span class="text-slate-400">—</span>
-                            @endforelse
+                        @endif
+                        <td class="px-3 py-1 whitespace-nowrap">
+                            {{ $tramo?->fechaCobertura() ?? '—' }}
                         </td>
-                        <td class="px-5 py-3.5">
+                        <td class="px-3 py-1">
+                            @if($tramo)
+                                <span class="block font-medium text-white">{{ $tramo->empleado->nombre_completo }}</span>
+                                <span class="text-[10px] text-slate-400 whitespace-nowrap">{{ $tramo->horarioCobertura() }}</span>
+                            @else
+                                <span class="text-slate-400">—</span>
+                            @endif
+                        </td>
+                        @if($loop->first)
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2">
                             @if($a->estado === 'aprobada')
                             <span
                                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -165,7 +182,19 @@
                             </span>
                             @endif
                         </td>
-                        <td class="px-5 py-3.5 text-right space-x-1 whitespace-nowrap">
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2 whitespace-nowrap">
+                            @if($a->estado !== 'pendiente')
+                                <span class="font-medium text-white">{{ $a->aprobador?->name ?? 'Procesada' }}</span>
+                                @if($a->aprobado_en)
+                                    <span class="block text-[10px] text-slate-400">{{ $a->aprobado_en->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</span>
+                                @endif
+                            @else
+                                <span class="text-slate-400">—</span>
+                            @endif
+                        </td>
+                        <td rowspan="{{ $totalTramos }}" class="px-3 py-2 text-right">
+                            <div class="flex flex-wrap justify-end items-center gap-1">
+
                             @can('registrarSustituciones')
                                 @if($a->estado !== 'rechazada')
                                     <a href="{{ route('coordinacion.sustituciones', ['ausencia' => $a->id]) }}"
@@ -185,13 +214,6 @@
                                 Rechazar
                             </button>
                             @endcan
-                            @else
-                            <span class="text-slate-500 text-[10px] mr-1">
-                                {{ $a->aprobador ? 'Por ' . $a->aprobador->name : 'Procesada' }}
-                                @if($a->aprobado_en)
-                                    <span class="block">{{ $a->aprobado_en->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</span>
-                                @endif
-                            </span>
                             @endif
                             @if(auth()->user()?->isAdmin() || auth()->user()?->hasRole(['superadmin', 'admin', 'rrhh']))
                             <button wire:click="eliminar({{ $a->id }})"
@@ -205,16 +227,21 @@
                                 </svg>
                             </button>
                             @endif
+                            </div>
                         </td>
+                        @endif
                     </tr>
-                    @empty
+                    @endforeach
+                </tbody>
+                @empty
+                <tbody class="text-slate-300">
                     <tr>
-                        <td colspan="7" class="px-5 py-8 text-center text-slate-400">
+                        <td colspan="9" class="px-5 py-8 text-center text-slate-400">
                             No se encontraron registros de ausencia.
                         </td>
                     </tr>
-                    @endforelse
                 </tbody>
+                @endforelse
             </table>
         </div>
         @if($ausencias->hasPages())

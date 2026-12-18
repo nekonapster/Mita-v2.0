@@ -336,6 +336,7 @@
                         <th class="py-3 px-2">Empleado ausente</th>
                         <th class="py-3 px-2">Fecha y horario</th>
                         <th class="py-3 px-2">Estado</th>
+                        <th class="py-3 px-2">Fecha de sustitución</th>
                         <th class="py-3 px-2">Sustitutos</th>
                         <th class="py-3 px-2">Modalidad de pago</th>
                     </tr>
@@ -343,21 +344,27 @@
 
                 <tbody class="divide-y divide-slate-700">
                     @forelse($historial as $sustitucion)
-                    <tr wire:key="historial-{{ $sustitucion->id }}">
-                        <td class="py-3 px-2 text-white">
+                    @php
+                        $tramos = $sustitucion->tramos->sortBy('inicio')->values();
+                        if ($tramos->isEmpty()) {
+                            $tramos = collect([null]);
+                        }
+                        $totalTramos = $tramos->count();
+                    @endphp
+                    @foreach($tramos as $tramo)
+                    <tr wire:key="{{ $loop->first ? 'historial-'.$sustitucion->id : 'historial-'.$sustitucion->id.'-tramo-'.$tramo->id }}">
+                        @if($loop->first)
+                        <td rowspan="{{ $totalTramos }}" class="py-3 px-2 text-white">
                             {{ $sustitucion->ausencia->empleado->nombre_completo }}
                         </td>
 
-                        <td class="py-3 px-2 text-slate-300 whitespace-nowrap">
-                            {{
-                            $sustitucion->ausencia->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y
-                            H:i') }}
+                        <td rowspan="{{ $totalTramos }}" class="py-3 px-2 text-slate-300 whitespace-nowrap">
+                            {{ $sustitucion->ausencia->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
                             —
-                            {{ $sustitucion->ausencia->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y
-                            H:i') }}
+                            {{ $sustitucion->ausencia->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
                         </td>
 
-                        <td class="py-3 px-2 text-slate-300">
+                        <td rowspan="{{ $totalTramos }}" class="py-3 px-2 text-slate-300">
                             {{ ucfirst($sustitucion->ausencia->estado) }}
                             @if($sustitucion->ausencia->aprobador)
                                 <span class="block text-xs text-slate-400">Por {{ $sustitucion->ausencia->aprobador->name }}</span>
@@ -366,23 +373,23 @@
                                 <span class="block text-xs text-slate-400">{{ $sustitucion->ausencia->aprobado_en->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') }}</span>
                             @endif
                         </td>
+                        @endif
 
-                        <td class="py-3 px-2 text-slate-300">
-                            @forelse($sustitucion->tramos as $tramo)
-                            <div>
+                        @if($tramo)
+                            <td class="py-2 px-2 text-slate-300 whitespace-nowrap">
+                                {{ $tramo->fechaCobertura() }}
+                            </td>
+                            <td class="py-2 px-2 text-slate-300">
                                 {{ $tramo->empleado->nombre_completo }}
-                                <span class="text-xs text-slate-400">
-                                    ({{ $tramo->inicio->copy()->timezone('Europe/Madrid')->format('H:i') }}
-                                    -
-                                    {{ $tramo->fin->copy()->timezone('Europe/Madrid')->format('H:i') }})
-                                </span>
-                            </div>
-                            @empty
-                            <span class="text-slate-500">Sin sustitutos</span>
-                            @endforelse
-                        </td>
+                                <span class="text-xs text-slate-400">({{ $tramo->horarioCobertura() }})</span>
+                            </td>
+                        @else
+                            <td class="py-2 px-2 text-slate-500">—</td>
+                            <td class="py-2 px-2 text-slate-500">Sin sustitutos</td>
+                        @endif
 
-                        <td class="py-3 px-2 text-slate-300">
+                        @if($loop->first)
+                        <td rowspan="{{ $totalTramos }}" class="py-3 px-2 text-slate-300">
                             @switch($sustitucion->modalidad_pago)
                             @case('empresa')
                             ATAAA
@@ -395,10 +402,12 @@
                             @break
                             @endswitch
                         </td>
+                        @endif
                     </tr>
+                    @endforeach
                     @empty
                     <tr>
-                        <td colspan="5" class="py-6 text-center text-slate-400">
+                        <td colspan="6" class="py-6 text-center text-slate-400">
                             Todavía no hay sustituciones registradas.
                         </td>
                     </tr>

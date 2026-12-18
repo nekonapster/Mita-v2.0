@@ -24,6 +24,20 @@ class SustitucionTramo extends Model
         ];
     }
 
+    public function fechaCobertura(): string
+    {
+        $inicio = $this->inicio->copy()->timezone('Europe/Madrid');
+        $fin = $this->fin->copy()->timezone('Europe/Madrid');
+
+        return $inicio->format('d/m/Y') . ($inicio->isSameDay($fin) ? '' : ' – ' . $fin->format('d/m/Y'));
+    }
+
+    public function horarioCobertura(): string
+    {
+        return $this->inicio->copy()->timezone('Europe/Madrid')->format('H:i')
+            . ' – ' . $this->fin->copy()->timezone('Europe/Madrid')->format('H:i');
+    }
+
     public function sustitucion(): BelongsTo
     {
         return $this->belongsTo(Sustitucion::class);

@@ -57,6 +57,11 @@ class Ausencia extends Model
         return $this->hasMany(Sustitucion::class);
     }
 
+    public function tramosSustitucion(): \Illuminate\Support\Collection
+    {
+        return $this->sustituciones->flatMap->tramos->sortBy('inicio')->values();
+    }
+
     public function sustitutos(): \Illuminate\Support\Collection
     {
         return $this->sustituciones->flatMap->tramos->pluck('empleado')->filter()->unique('id');

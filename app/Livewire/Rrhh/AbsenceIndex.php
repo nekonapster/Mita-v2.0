@@ -140,13 +140,17 @@ class AbsenceIndex extends Component
             $ausencia->fecha_hora_inicio->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i'),
             $ausencia->fecha_hora_fin->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i'),
             $ausencia->observaciones ?: '—',
-            $ausencia->sustitutos()->pluck('nombre_completo')->implode(', ') ?: '—',
+            $ausencia->tramosSustitucion()->map(fn ($tramo) =>
+                $tramo->fechaCobertura() . ' · ' . $tramo->empleado->nombre_completo . ' (' . $tramo->horarioCobertura() . ')'
+            )->implode("\n") ?: '—',
             ucfirst($ausencia->estado),
+            $ausencia->aprobador?->name ?? '—',
+            $ausencia->aprobado_en?->copy()->timezone('Europe/Madrid')->format('d/m/Y H:i') ?? '—',
         ])->all();
     }
 
     private const CABECERAS_EXPORTACION = [
-        'Empleado', 'Categoría', 'Tipo', 'Inicio', 'Fin', 'Observaciones / Motivo', 'Sustituye', 'Estado',
+        'Empleado', 'Categoría', 'Tipo', 'Inicio', 'Fin', 'Observaciones / Motivo', 'Sustituciones (fecha, empleado y horario)', 'Estado', 'Resuelto por', 'Fecha de resolución',
     ];
 
     public function exportarPdf(): StreamedResponse
@@ -177,14 +181,14 @@ class AbsenceIndex extends Component
             }
         }
 
-        $hoja->getStyle('A1:H1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $hoja->getStyle('A1:H1')->getFill()->setFillType('solid')->getStartColor()->setRGB('334155');
-        foreach (['A' => 28, 'B' => 24, 'C' => 16, 'D' => 21, 'E' => 21, 'F' => 50, 'G' => 38, 'H' => 18] as $columna => $ancho) {
+        $hoja->getStyle('A1:J1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $hoja->getStyle('A1:J1')->getFill()->setFillType('solid')->getStartColor()->setRGB('334155');
+        foreach (['A' => 28, 'B' => 24, 'C' => 16, 'D' => 21, 'E' => 21, 'F' => 50, 'G' => 58, 'H' => 18, 'I' => 24, 'J' => 22] as $columna => $ancho) {
             $hoja->getColumnDimension($columna)->setWidth($ancho);
         }
         $ultimaFila = count($filas) + 1;
-        $hoja->getStyle("A1:H{$ultimaFila}")->getAlignment()->setWrapText(true);
-        $hoja->setAutoFilter("A1:H{$ultimaFila}");
+        $hoja->getStyle("A1:J{$ultimaFila}")->getAlignment()->setWrapText(true);
+        $hoja->setAutoFilter("A1:J{$ultimaFila}");
         $hoja->freezePane('A2');
 
         return response()->streamDownload(

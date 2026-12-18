@@ -745,3 +745,20 @@ html.light .mita-btn-action svg {
 [data-alert-expired] {
     display: none !important;
 }
+
+/* Separa cada solicitud completa y los tramos de su cobertura. */
+.mita-absence-table {
+    border-collapse: collapse;
+}
+
+main .mita-absence-table tbody td {
+    line-height: 1.25rem;
+}
+
+.mita-absence-table tbody + tbody > tr:first-child > td {
+    border-top: 1px solid color-mix(in oklab, currentColor 32%, transparent);
+}
+
+.mita-absence-table tbody > tr + tr > td {
+    border-top: 1px solid color-mix(in oklab, currentColor 13%, transparent);
+}

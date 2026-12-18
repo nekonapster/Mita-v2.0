@@ -53,7 +53,7 @@ class SubstitutionTest extends TestCase
             'empleado_id' => $ausente->id,
             'tipo' => Ausencia::TIPO_BAJA,
             'fecha_hora_inicio' => Carbon::parse('2026-11-25 09:00', 'Europe/Madrid'),
-            'fecha_hora_fin' => Carbon::parse('2026-11-25 17:00', 'Europe/Madrid'),
+            'fecha_hora_fin' => Carbon::parse('2026-11-26 17:00', 'Europe/Madrid'),
             'estado' => Ausencia::ESTADO_APROBADA,
         ]);
 
@@ -72,8 +72,8 @@ class SubstitutionTest extends TestCase
         SustitucionTramo::create([
             'sustitucion_id' => $sustitucion->id,
             'empleado_id' => $sustituto2->id,
-            'inicio' => Carbon::parse('2026-11-25 11:00', 'Europe/Madrid'),
-            'fin' => Carbon::parse('2026-11-25 15:00', 'Europe/Madrid'),
+            'inicio' => Carbon::parse('2026-11-26 11:00', 'Europe/Madrid'),
+            'fin' => Carbon::parse('2026-11-26 15:00', 'Europe/Madrid'),
         ]);
 
         $rrhh = User::factory()->create();
@@ -82,9 +82,16 @@ class SubstitutionTest extends TestCase
             ['display_name' => 'Recursos Humanos']
         )->id);
 
+        $ausencia->update(['aprobado_por' => $rrhh->id, 'aprobado_en' => now()]);
+
         Livewire::actingAs($rrhh)
             ->test(\App\Livewire\Rrhh\AbsenceIndex::class)
             ->assertSee('Sustituye')
+            ->assertSee('Fecha de sustitución')
+            ->assertSee('Resuelto por')
+            ->assertSeeInOrder(['25/11/2026', 'David Martín', '26/11/2026', 'Elena Navarro'])
+            ->assertSee($rrhh->name)
+            ->assertSeeHtml('rowspan="2"')
             ->assertSeeHtml('<span class="block font-medium text-white">David Martín</span>')
             ->assertSeeHtml('<span class="block font-medium text-white">Elena Navarro</span>')
             ->set('empleadoFiltro', $ausente->id)
